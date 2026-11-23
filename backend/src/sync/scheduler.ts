@@ -75,7 +75,12 @@ async function referentielRotation(env: Env, now: Date, f?: Fetch): Promise<void
       await logSync(db, `referentiel:${pick.code}`, failure === undefined, failure);
     }
   } finally {
-    await autoCloseSessions(db);
+    try {
+      await autoCloseSessions(db);
+    } catch (e) {
+      console.error(e);
+      await logSync(db, "auto-close", false, errorDetail(e)).catch(() => undefined);
+    }
   }
 }
 

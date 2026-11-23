@@ -80,6 +80,49 @@ describe("tâches planifiées", () => {
     expect((await logs()).some((l) => l.job === "referentiel:BL1")).toBe(true);
   });
 
+  it("0 4 : une vraie exception du sync est journalisée ok=0, la rotation avance, la clôture auto a lieu", async () => {
+    await insertSession("FL1", 2026);
+    const done = await insertSession("BL1", 2026, 1, 1);
+    await insertSession("BL1", 2026, 30, 31); // reste ouverte : BL1 demeure active après la clôture de `done`
+    await seedMatch({ competition: "BL1", season: 2026, matchday: 1, kickoffUtc: nowPlus(-5000), home: 1, away: 2, status: "FINISHED" });
+    // le journal de la synchro football-data de BL1 lève : l'erreur s'échappe de syncMatches (guarded ne peut plus journaliser)
+    const db = env.DB;
+    const failingDb = new Proxy(db, {
+      get(target, prop) {
+        if (prop === "prepare") {
+          return (sql: string) => {
+            const stmt = target.prepare(sql);
+            return new Proxy(stmt, {
+              get(s, p) {
+                if (p === "bind") {
+                  return (...args: unknown[]) => {
+                    if (typeof args[0] === "string" && args[0] === "football-data:matches:BL1") throw new Error("D1 indisponible");
+                    return s.bind(...args);
+                  };
+                }
+                const v = Reflect.get(s, p) as unknown;
+                return typeof v === "function" ? v.bind(s) : v;
+              },
+            });
+          };
+        }
+        const v = Reflect.get(target, prop) as unknown;
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+    const f1 = fakeFetch();
+    await runCron("0 4 * * *", { ...env, DB: failingDb }, MONDAY, f1);
+    expect(codesOf(f1)).toEqual(new Set(["BL1"]));
+    const row = (await env.DB.prepare("SELECT ok, detail FROM sync_log WHERE job = 'referentiel:BL1'").first<{ ok: number; detail: string | null }>())!;
+    expect(row.ok).toBe(0);
+    expect(row.detail).toContain("D1 indisponible");
+    const closed = await env.DB.prepare("SELECT closed_at FROM sessions WHERE id = ?").bind(done).first<{ closed_at: string | null }>();
+    expect(closed!.closed_at).not.toBeNull();
+    const f2 = fakeFetch();
+    await runCron("0 4 * * *", env, MONDAY, f2);
+    expect(codesOf(f2)).toEqual(new Set(["FL1"]));
+  });
+
   it("0 4 le dimanche : synchro complète sans dates", async () => {
     await insertSession("FL1", 2026);
     const f = fakeFetch();
