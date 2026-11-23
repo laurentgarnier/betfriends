@@ -3,12 +3,12 @@ main = "src/index.ts"
 compatibility_date = "2026-08-22"
 
 [vars]
-ALLOWED_ORIGIN = "https://<user>.github.io"
+ALLOWED_ORIGIN = "https://laurentgarnier.github.io"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "betfriends"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "f8002bf1-b918-4f2f-a159-090ace4c65c6"
 
 [triggers]
 crons = ["*/5 * * * *", "0 4 * * *", "30 4 * * *", "0 * * * *"]
