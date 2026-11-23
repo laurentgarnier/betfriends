@@ -295,7 +295,6 @@ export function MatchRow({
   return (
     <li ref={rowRef} class={`match-row${fav ? " fav" : ""}${match.locked ? " locked" : ""}${live ? " live" : ""}`} onFocusOut={onFocusOut}>
       <div class="mr-line">
-        <span class="mr-joker">{joker}</span>
         <span class="mr-team home">
           {fav && (
             <span class="mr-fav" aria-hidden="true">
@@ -380,6 +379,8 @@ export function MatchRow({
             {odd("2", pot?.away)}
           </ul>
         )}
+        {/* bonus X2 en bout de ligne des cotes : il multiplie les points affichés juste à côté */}
+        <span class="mr-joker">{joker}</span>
       </div>
       {(alsoFor.length > 0 || status) && (
         <div class="mr-notes">

@@ -83,7 +83,7 @@
 .match-row.fav {
   background: var(--fav);
 }
-/* ligne 1 : [X2] domicile [blason] [score] – [score] [blason] extérieur */
+/* ligne 1 : domicile [blason] [score] – [score] [blason] extérieur */
 .mr-line {
   display: flex;
   align-items: center;
@@ -92,6 +92,7 @@
 .mr-joker {
   flex: none;
   display: flex;
+  align-self: center;
 }
 .x2-pill {
   box-sizing: border-box;
@@ -221,7 +222,7 @@ button.x2-pill {
 .match-row.live .real-score {
   color: var(--danger);
 }
-/* ligne 2 : heure / direct / terminé, puis cotes ou résultat */
+/* ligne 2 : heure / direct / terminé, puis cotes ou résultat, puis bonus X2 */
 .mr-sub {
   display: flex;
   align-items: flex-start;

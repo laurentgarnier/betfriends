@@ -361,6 +361,42 @@ it("pastille X2 : posée, disponible, ou emplacement invisible (verrouillé sans
   expect(screen.getByText("Lens").closest(".match-row")!.querySelector(".x2-pill.none")).toBeTruthy();
 });
 
+it("un chiffre saisi passe à la case suivante, d'un match à l'autre ; la dernière case enregistre", async () => {
+  const two = [
+    { ...M10, myPrediction: null },
+    { ...M10, id: 20, kickoffUtc: "2026-11-27T21:00:00Z", home: team(120, "Lille"), away: team(121, "Nice"), myPrediction: null },
+  ];
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view(two));
+  handlers["PUT /predictions/10"] = (b) => json(200, { matchId: 10, ...(b as object) });
+  handlers["PUT /predictions/20"] = (b) => json(200, { matchId: 20, ...(b as object) });
+  open();
+  const lens = await screen.findByLabelText("Score Lens");
+  lens.focus();
+  fireEvent.input(lens, { target: { value: "2" } });
+  expect(document.activeElement).toBe(screen.getByLabelText("Score Lyon"));
+  fireEvent.input(screen.getByLabelText("Score Lyon"), { target: { value: "1" } });
+  expect(document.activeElement).toBe(screen.getByLabelText("Score Lille"));
+  await waitFor(() => expect(calls("PUT /predictions/10").length).toBe(1)); // quitter la ligne enregistre
+  fireEvent.input(screen.getByLabelText("Score Lille"), { target: { value: "0" } });
+  const nice = screen.getByLabelText("Score Nice");
+  expect(document.activeElement).toBe(nice);
+  fireEvent.input(nice, { target: { value: "3" } });
+  expect(document.activeElement).not.toBe(nice); // dernière case : le clavier se ferme
+  await waitFor(() => expect(calls("PUT /predictions/20").length).toBe(1));
+  expect(JSON.parse(calls("PUT /predictions/20")[0]![1].body as string)).toEqual({ home: 0, away: 3 });
+});
+
+it("un second chiffre ajouté en revenant sur la case n'avance plus", async () => {
+  open();
+  const lens = await screen.findByLabelText("Score Lens");
+  lens.focus();
+  fireEvent.input(lens, { target: { value: "1" } });
+  lens.focus(); // retour sur la case
+  fireEvent.input(lens, { target: { value: "12" } });
+  expect(document.activeElement).toBe(lens);
+  expect((lens as HTMLInputElement).value).toBe("12");
+});
+
 it("compteurs de pronos et de X2", async () => {
   const nine = Array.from({ length: 9 }, (_, i) => ({ ...M10, id: 200 + i, home: team(300 + i, `Dom${i}`), away: team(400 + i, `Ext${i}`) }));
   handlers["GET /sessions/1/matchdays/14"] = () => json(200, view(nine));
@@ -584,9 +620,9 @@ it("démontage avec une saisie complète non envoyée : le prono part", async ()
   const home = await screen.findByLabelText("Score Lens");
   const away = screen.getByLabelText("Score Lyon");
   fireEvent.input(home, { target: { value: "2" } });
-  fireEvent.input(away, { target: { value: "1" } });
+  fireEvent.input(away, { target: { value: "12" } }); // deux chiffres : pas de saut, la case garde le focus
   unmount();
-  await waitFor(() => expect(putBodies()).toEqual([{ home: 2, away: 1 }]));
+  await waitFor(() => expect(putBodies()).toEqual([{ home: 2, away: 12 }]));
   expect((calls("PUT /predictions/10")[0]![1] as RequestInit).keepalive).toBe(true); // survit à la fermeture de la page
 });
 
@@ -596,8 +632,8 @@ it("page masquée avec une saisie complète non envoyée : le prono part", async
   const home = await screen.findByLabelText("Score Lens");
   const away = screen.getByLabelText("Score Lyon");
   fireEvent.input(home, { target: { value: "2" } });
-  fireEvent.input(away, { target: { value: "1" } });
+  fireEvent.input(away, { target: { value: "12" } }); // deux chiffres : pas de saut, la case garde le focus
   fireEvent(window, new Event("pagehide"));
-  await waitFor(() => expect(putBodies()).toEqual([{ home: 2, away: 1 }]));
+  await waitFor(() => expect(putBodies()).toEqual([{ home: 2, away: 12 }]));
   expect((calls("PUT /predictions/10")[0]![1] as RequestInit).keepalive).toBe(true); // survit à la fermeture de la page
 });

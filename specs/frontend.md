@@ -69,11 +69,11 @@
   ╰─────────────────────────────────────────────────╯
   VENDREDI 28 NOVEMBRE
   ╭─────────────────────────────────────────────────╮
-  │ (X2)   ⭐ Lens [écu] [2] – [1] [écu] Lille        │   ← ligne 1
-  │ 20:45  ▐1 · 21 pts▌  N · 33 pts   2 · 34 pts    │   ← ligne 2 : cotes sous les cases
+  │     ⭐ Lens (5) [écu] [2] – [1] [écu] Lille (9)    │   ← ligne 1
+  │ 20:45  ▐1 · 21 pts▌  N · 33 pts  2 · 34 pts  (X2)│   ← ligne 2 : cotes sous les cases, X2 au bout
   ├─────────────────────────────────────────────────┤
-  │ (┆X2┆)  Rennes [écu] [–] – [–] [écu] Monaco      │   ← X2 disponible (pointillés)
-  │ 21:00   1 · 27 pts   N · 35 pts   2 · 25 pts    │
+  │        Rennes [écu] [–] – [–] [écu] Monaco      │
+  │ 21:00  1 · 27 pts  N · 35 pts  2 · 25 pts (┆X2┆)│   ← X2 disponible (pointillés)
   ╰─────────────────────────────────────────────────╯
   SAMEDI 29 NOVEMBRE
   ╭─────────────────────────────────────────────────╮
@@ -85,8 +85,8 @@
   │ Terminé 🔒 Ton prono 1-0 · +0 pts               │
   ╰─────────────────────────────────────────────────╯
 ```
-- **Ligne 1** : `[X2] Domicile [écu] [score] – [score] [écu] Extérieur`. Le nom du club qui reçoit est aligné à droite contre son écusson, celui du visiteur à gauche après le sien (nom affiché choisi par l'admin, sinon nom court, à défaut le nom complet, tronqué par « … » s'il est trop long), suivi en petit et en gris de son **rang au classement entre parenthèses**, ex. « OL (3) » (rien si le classement n'est pas connu) ; le bloc des scores est centré. Sous chaque nom, en petit : les pastilles de forme du club (5 derniers matchs, V vert / N gris / D rouge, la plus récente à droite), lues dans le classement de la compétition ; rien si la forme n'est pas connue.
-- **Joker X2** en pastille entière en début de ligne, jamais rognée : pastille or « X2 » quand il est posé (toucher pour le retirer) ; pastille « X2 » en pointillés quand il est disponible (toucher pour le poser) ; emplacement invisible de même largeur sinon (verrouillé sans joker, ou joker déjà posé ailleurs), pour garder l'alignement.
+- **Ligne 1** : `Domicile [écu] [score] – [score] [écu] Extérieur`. Le nom du club qui reçoit est aligné à droite contre son écusson, celui du visiteur à gauche après le sien (nom affiché choisi par l'admin, sinon nom court, à défaut le nom complet, tronqué par « … » s'il est trop long), suivi en petit et en gris de son **rang au classement entre parenthèses**, ex. « OL (3) » (rien si le classement n'est pas connu) ; le bloc des scores est centré. Sous chaque nom, en petit : les pastilles de forme du club (5 derniers matchs, V vert / N gris / D rouge, la plus récente à droite), lues dans le classement de la compétition ; rien si la forme n'est pas connue.
+- **Joker X2** en pastille entière **au bout de la ligne 2**, juste après les cotes qu'il double (la ligne 1 garde ainsi toute sa largeur pour les noms), jamais rognée : pastille or « X2 » quand il est posé (toucher pour le retirer) ; pastille « X2 » en pointillés quand il est disponible (toucher pour le poser) ; emplacement invisible de même largeur sinon (verrouillé sans joker, ou joker déjà posé ailleurs), pour garder l'alignement.
 - Match non verrouillé : deux cases de score 30×30 aux coins arrondis (vides : fond gris clair et « – » ; remplies : fond orange pâle).
 - Match verrouillé : le score réel en gras à la place des cases (rouge en direct), « – » tant qu'il n'y a pas de score.
 - **Ligne 2**, sous les scores : à gauche (≈ 44 px) l'heure du coup d'envoi `HH:MM`, ou la pastille rouge du direct avec la minute, ou « Terminé » (grisé) ; puis
@@ -97,7 +97,8 @@
 - Sous la ligne 2 : « compte aussi pour : … » et les messages d'état (« ✓ enregistré », erreurs).
 
 Rappel des règles d'interaction :
-- Saisie par deux champs numériques (clavier numérique), enregistrement automatique à la sortie du champ (pas de bouton « Valider » global), confirmation discrète « ✓ enregistré ».
+- Saisie par deux champs numériques (clavier numérique), enregistrement automatique à la sortie de la ligne (pas de bouton « Valider » global), confirmation discrète « ✓ enregistré ».
+- **Saut automatique** : dès qu'un chiffre est tapé dans une case vide (ou sélectionnée), le curseur passe à la case suivante — extérieur, puis domicile du match ouvert suivant, ce qui enregistre la ligne quittée. Pour un score à deux chiffres, on revient sur la case : le second chiffre ne fait pas sauter. Sur la dernière case de la page, le clavier se ferme et le prono s'enregistre.
 - Un match sans saisie affiche des champs vides « – » : rappel « non joué = 0 point ».
 - Un seul X2 par journée et par session : une fois posé, les autres emplacements de la journée disparaissent.
 - Après verrouillage : 🔒, score en direct ou final, points obtenus, et lien « voir les pronos des autres ».
