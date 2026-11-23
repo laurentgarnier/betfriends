@@ -19,11 +19,12 @@
 
 ## 2. Navigation
 
-✅ Barre d'onglets en bas d'écran (5 onglets) + en-tête avec le **sélecteur de session** (masqué si une seule session) et l'accès au profil.
+✅ Barre d'onglets en bas d'écran (5 onglets) + en-tête **à plat** (sans bande de couleur) avec le **sélecteur de session** (▾ masqué si une seule session) et l'accès au profil par un avatar rond aux initiales du pseudo (deux premières lettres, en majuscules).
 
 ```
 ┌───────────────────────────────┐
-│ Ligue 1 · Les potes ▾     👤  │   ← sélecteur de session, accès profil
+│ Ligue 1                       │   ← compétition, petit et grisé
+│ Les potes ▾               (ZI)│   ← session en gras (▾ orange), avatar → profil
 ├───────────────────────────────┤
 │                               │
 │          contenu              │
@@ -58,26 +59,40 @@
 
 ### 5.1 Pronos
 
-✅ **Direction retenue : liste compacte** (maquette validée), une ligne par match, de façon à voir presque toute la journée sans défiler.
+✅ **Direction retenue : liste compacte, tout le match sur une ligne** (maquette « Noir & orange sport » validée), de façon à voir presque toute la journée sans défiler.
 
 ```
-  ‹  Journée 14 · 6/9 pronos            X2 : 2/3  ›
+  ╭─────────────────────────────────────────────────╮
+  │ ‹      Journée 14 · 6/9 pronos     (X2 2/3)   › │   ← carte arrondie, pastille or
+  ╰─────────────────────────────────────────────────╯
   VENDREDI 28 NOVEMBRE
-  ┃X2┃ 20:45 ⭐ │ [écu] Lens       │ [2] │ 1  21 │  ← cote 1 en face du club qui reçoit
-  ┃  ┃          │                  │     │ N  33 │  ← cote N entre les deux
-  ┃  ┃          │ [écu] Lyon       │ [1] │ 2  34 │  ← cote 2 en face du visiteur
+  ╭─────────────────────────────────────────────────╮
+  │ (X2)   ⭐ Lens [écu] [2] – [1] [écu] Lille        │   ← ligne 1
+  │ 20:45  ▐1 · 21 pts▌  N · 33 pts   2 · 34 pts    │   ← ligne 2 : cotes sous les cases
+  ├─────────────────────────────────────────────────┤
+  │ (┆X2┆)  Rennes [écu] [–] – [–] [écu] Monaco      │   ← X2 disponible (pointillés)
+  │ 21:00   1 · 27 pts   N · 35 pts   2 · 25 pts    │
+  ╰─────────────────────────────────────────────────╯
   SAMEDI 29 NOVEMBRE
-  │  │ ● 63'    │ [écu] PSG        │  2  │ prono 1-0
-  │  │          │ [écu] Nantes     │  0  │ +17 pts
-  ┆X2┆ 21:00    │ [écu] Marseille  │ [ ] │ 1  24
-  ┆  ┆          │                  │     │ N  34
-  ┆  ┆          │ [écu] Lille      │ [ ] │ 2  29
+  ╭─────────────────────────────────────────────────╮
+  │          PSG [écu]   2 – 0   [écu] Nantes       │   ← score réel en gras (rouge en direct)
+  │ (63')   🔒 Ton prono 1-0 · +17 pts provisoires  │
+  │            voir les pronos des autres           │
+  ├─────────────────────────────────────────────────┤
+  │          Lyon [écu]  1 – 1   [écu] Marseille    │
+  │ Terminé 🔒 Ton prono 1-0 · +0 pts               │
+  ╰─────────────────────────────────────────────────╯
 ```
-- Ligne : bord gauche joker, heure (ou pastille rouge avec la minute en direct), les deux clubs l'un sous l'autre avec écusson, deux cases de score empilées (case verte quand remplie, vide sinon), puis la **colonne des cotes à la verticale** (en points) au bout des scores : **1 en haut** au niveau du club qui reçoit, **2 en bas** au niveau du visiteur, **N entre les deux**. L'issue correspondant au prono saisi s'allume en vert.
-- **Joker X2 sur le bord gauche** de la ligne : bande jaune « X2 » quand il est posé ; emplacement en pointillés quand il est disponible (toucher pour le poser ou le retirer) ; rien une fois le match verrouillé sans joker.
-- Compteur « x/9 pronos » dans la barre de journée pour repérer les oublis ; compteur « X2 : restants/total ».
-- Club suivi : ligne sur fond jaune pâle + ⭐.
-- Match en direct ou terminé : les cotes sont remplacées par le rappel du prono et les points (provisoires ou définitifs).
+- **Ligne 1** : `[X2] Domicile [écu] [score] – [score] [écu] Extérieur`. Le nom du club qui reçoit est aligné à droite contre son écusson, celui du visiteur à gauche après le sien (nom court, à défaut le nom complet, tronqué par « … » s'il est trop long) ; le bloc des scores est centré.
+- **Joker X2** en pastille entière en début de ligne, jamais rognée : pastille or « X2 » quand il est posé (toucher pour le retirer) ; pastille « X2 » en pointillés quand il est disponible (toucher pour le poser) ; emplacement invisible de même largeur sinon (verrouillé sans joker, ou joker déjà posé ailleurs), pour garder l'alignement.
+- Match non verrouillé : deux cases de score 30×30 aux coins arrondis (vides : fond gris clair et « – » ; remplies : fond orange pâle).
+- Match verrouillé : le score réel en gras à la place des cases (rouge en direct), « – » tant qu'il n'y a pas de score.
+- **Ligne 2**, sous les scores : à gauche (≈ 44 px) l'heure du coup d'envoi `HH:MM`, ou la pastille rouge du direct avec la minute, ou « Terminé » (grisé) ; puis
+  - match non verrouillé : trois cases égales `1 · 21 pts`, `N · 33 pts`, `2 · 34 pts` (cotes en points, « – » si inconnues) ; l'issue de mon prono enregistré s'allume (fond orange pâle, gras) ;
+  - match verrouillé : une ligne centrée « 🔒 Ton prono 2-0 · +34 pts » (+ « provisoires » tant que le match n'est pas terminé, « pas de prono » sinon) et le lien « voir les pronos des autres ».
+- Compteur « x/9 pronos » dans la barre de journée pour repérer les oublis ; pastille or « X2 restants/total ».
+- Club suivi : ligne sur fond jaune pâle + ⭐ devant le club qui reçoit.
+- Sous la ligne 2 : « compte aussi pour : … » et les messages d'état (« ✓ enregistré », erreurs).
 
 Rappel des règles d'interaction :
 - Saisie par deux champs numériques (clavier numérique), enregistrement automatique à la sortie du champ (pas de bouton « Valider » global), confirmation discrète « ✓ enregistré ».
@@ -101,7 +116,7 @@ Rappel des règles d'interaction :
         La Pioche   Toto   Juju           ← podium 2 / 1 / 3
           598       612    587
   4  ▼1  Max            571
-  5  ▲3  Moi (Lolo)     563               ← ma ligne en vert
+  5  ▲3  Moi (Lolo)     563               ← ma ligne en évidence (accent doux)
   …
   29  =  Fred 🏮        288               ← dernier en rouge
 ```
@@ -139,7 +154,7 @@ Deux sous-onglets : **Journées** et **Classement**.
 
 #### Classement
 ✅ **Les 18 clubs affichés en entier** (pas de coupure « … »), colonnes dans l'ordre : **# · Club · Pts · J · Diff · Forme**.
-- Forme : 5 pastilles V / N / D (vert / gris / rouge), la plus récente à droite.
+- Forme : 5 pastilles V / N / D (orange / gris / rouge), la plus récente à droite.
 - Liseré de couleur à gauche pour les zones : Ligue des champions (bleu), autres coupes d'Europe (orange), relégation (rouge).
 - Club suivi surligné en jaune pâle + ⭐.
 - Toucher une ligne → fiche club.
@@ -191,30 +206,34 @@ Deux sous-onglets : **Journées** et **Classement**.
 - ✅ Couleurs « métier » conservées dans les deux thèmes : rouge = direct, lanterne rouge, défaites, alertes ; jaune/or = joker X2, 1re place ; jaune pâle (clair) / ambre sombre (sombre) = club suivi.
 - ✅ Police système (`system-ui`), chiffres en gras pour les scores et les points ; écussons ronds des clubs (images `crest` de football-data.org).
 - ✅ Administration : en-tête neutre (gris foncé en clair, gris anthracite en sombre).
-- ✅ **Palette « Indigo & ambre »** (palette B), valeurs de référence :
+- ✅ **Palette « Noir & orange sport »**, valeurs de référence (variables CSS de `frontend/src/styles/theme.css`) :
 
-| Rôle | Thème clair | Thème sombre |
-|---|---|---|
-| Fond de page | `#f5f5fb` | `#0f0e1a` |
-| Carte / barre d'onglets | `#ffffff` | `#1a1830` |
-| Texte | `#1e1b3a` | `#ecebfa` |
-| Texte secondaire | `#6b6890` | `#9a97bf` |
-| Bordures | `#e7e6f3` | `#2b2850` |
-| En-tête | `#4f46e5` (texte blanc) | `#1a1830` (texte blanc) |
-| Couleur d'accent (boutons, onglet actif, points gagnés) | `#4f46e5` / bouton `#f59e0b` | `#a5b4fc` |
-| Accent doux (badges, issue de mon prono) | `#fef3c7` / texte `#92400e` | `#2a2752` / texte `#c7d2fe` |
-| Case de score remplie | `#e0e7ff` / texte `#3730a3` | `#312e81` / texte `#e0e7ff` |
-| Club suivi (fond de ligne) | `#fffbea` | `#2a2410` |
-| Direct, lanterne rouge, défaite | `#d92d20` | `#d92d20` |
-| Joker X2, 1re place | `#f2b705` | `#f2b705` |
+| Rôle | Variable | Thème clair | Thème sombre |
+|---|---|---|---|
+| Fond de page | `--bg` | `#fafafa` | `#0a0a0a` |
+| Carte / barre d'onglets | `--card` | `#ffffff` | `#161616` |
+| Texte | `--text` | `#111111` | `#f5f5f5` |
+| Texte secondaire | `--muted` | `#6b7280` | `#a3a3a3` |
+| Bordures | `--border` | `#ececec` | `#262626` |
+| En-tête (à plat, = fond) | `--header` / `--header-text` | `#fafafa` / `#111111` | `#0a0a0a` / `#f5f5f5` |
+| Accent (boutons, onglet actif, ▾, points gagnés) | `--accent` / `--accent-btn` | `#ff5a1f` | `#ff7a45` |
+| Texte sur l'accent | `--on-accent` | `#ffffff` | `#0a0a0a` |
+| Accent doux (avatar, issue de mon prono) | `--accent-soft` / `--accent-soft-text` | `#ffedd5` / `#9a3412` | `#3a1d0f` / `#fdba74` |
+| Case de score remplie | `--score-fill` / `--score-fill-text` | `#ffedd5` / `#9a3412` | `#3a1d0f` / `#fdba74` |
+| Case vide, petits boutons | `--input` | `#f4f4f5` | `#202020` |
+| Club suivi (fond de ligne) | `--fav` | `#fff8e1` | `#221c08` |
+| Direct, lanterne rouge, défaite | `--danger` | `#ef4444` | `#ef4444` |
+| Joker X2, 1re place (texte `#1a1300`) | `--gold` / `--on-gold` | `#f5b301` | `#f5b301` |
 
-- ✅ Pastilles de forme : V = accent indigo, N = gris, D = rouge (pas de vert).
+- ✅ Formes : cartes et listes aux coins arrondis 14–16 px, petits boutons et champs 9 px, bordures fines de 1 px ; barre d'onglets à plat sur la couleur de carte, onglet actif en orange.
+- ✅ Pastilles de forme : V = accent orange, N = gris, D = rouge (pas de vert).
 - ✅ Admin : en-tête `#1f2937` (clair) / `#111827` (sombre).
+- ✅ Couleur du navigateur (`theme-color`) : `#ff5a1f` en clair, `#0a0a0a` en sombre ; manifeste PWA : `theme_color` `#ff5a1f`, `background_color` `#fafafa`.
 - Les maquettes HTML sont conservées dans `.superpowers/brainstorm/` (non versionné) ; ce document en est la référence.
 
 ## 7bis. Logo
 
-- ✅ **Logo « tableau de score 2–1 »** : carré arrondi indigo, deux chiffres de score blancs « 2 » et « 1 », couronne ambre au-dessus (le classement).
+- ✅ **Logo « tableau de score 2–1 »** : carré arrondi orange, deux chiffres de score « 2 » et « 1 » sur des plaques, couronne au-dessus (le classement). Clair : carré `#ff5a1f`, plaques blanches, chiffres orange, couronne `#111111`. Sombre : carré `#ff7a45`, plaques `#0a0a0a`, chiffres orange, couronne `#f5f5f5`.
 - Fichiers : [`assets/logo.svg`](assets/logo.svg) (thème clair) et [`assets/logo-dark.svg`](assets/logo-dark.svg) (thème sombre). Servent d'icône PWA (déclinaisons PNG 192 et 512 px + version « maskable » à générer au build) et de favicon.
 - À côté du logo, le nom en gras : « Bet » en couleur de texte, « Friends » en couleur d'accent.
 
