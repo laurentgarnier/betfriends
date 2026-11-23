@@ -23,6 +23,11 @@ export function formatKickoff(iso: string): string {
   return `${wd} ${p.day}/${p.month} · ${p.hour}:${p.minute}`;
 }
 
+/** Rang ordinal : "1er", "2e", "11e". */
+export function rankLabel(n: number): string {
+  return n === 1 ? "1er" : `${n}e`;
+}
+
 /** "VENDREDI 28 NOVEMBRE" */
 export function formatDayHeader(iso: string): string {
   const p = parts(iso, { weekday: "long", day: "numeric", month: "long" });

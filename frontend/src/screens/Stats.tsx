@@ -3,6 +3,7 @@ import { Layout } from "../components/Layout";
 import { RankChart } from "../components/RankChart";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { rankLabel } from "../lib/format";
 import { useAsync } from "../lib/hooks";
 import { matchPath, useRoute } from "../lib/router";
 import { useSelectedSession } from "../lib/session";
@@ -68,7 +69,7 @@ function StatsBody({ session, userId, own }: { session: MeSession; userId: numbe
     <div class="stats">
       <h1 class="stats-title">{title}</h1>
       <div class="stat-grid">
-        <Card label="Rang" value={rows.length > 0 ? `${s.rank}e / ${rows.length}` : `${s.rank}e`} />
+        <Card label="Rang" value={rows.length > 0 ? `${rankLabel(s.rank)} / ${rows.length}` : rankLabel(s.rank)} />
         <Card label="Points" value={s.total} />
         <Card label="Bonnes issues" value={pct(s.outcomeRate)} />
         <Card

@@ -5,6 +5,7 @@ import { Sheet } from "../components/Sheet";
 import { showToast } from "../components/Toast";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { rankLabel } from "../lib/format";
 import { useAsync } from "../lib/hooks";
 import { leagueName } from "../lib/leagues";
 import { navigate } from "../lib/router";
@@ -12,10 +13,6 @@ import { useSelectedSession } from "../lib/session";
 import type { Me, MeSession, Ranking, ResetRequests, Standings } from "../lib/types";
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Une erreur est survenue");
-
-function rankLabel(n: number): string {
-  return n === 1 ? "1er" : `${n}e`;
-}
 
 function SessionRow({ s, meId, current, onSelect }: { s: MeSession; meId: number; current: boolean; onSelect: () => void }) {
   const [rank, setRank] = useState<number | null>(null);

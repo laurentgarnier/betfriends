@@ -95,6 +95,12 @@ it("mes stats : cartes, graphe, clubs, tendance et section tous pronos", async (
   expect(screen.getByText("61 %")).toBeTruthy();
 });
 
+it("rang 1 : « 1er »", async () => {
+  handlers["/sessions/1/stats/5"] = () => json(200, { ...STATS, rank: 1 });
+  open("#/stats");
+  expect(await screen.findByText("1er / 6")).toBeTruthy();
+});
+
 it("stats d'un autre membre via #/stats/:userId, sans « tous pronos confondus »", async () => {
   open("#/stats/4");
   expect(await screen.findByText("571")).toBeTruthy();

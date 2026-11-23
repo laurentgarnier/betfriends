@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { dayKey, formatDayHeader, formatKickoff, formatPoints, formatTime, maskPhone } from "../src/lib/format";
+import { dayKey, formatDayHeader, formatKickoff, formatPoints, formatTime, maskPhone, rankLabel } from "../src/lib/format";
 
 it("formate en heure de Paris", () => {
   expect(formatKickoff("2026-11-29T20:00:00.000Z")).toBe("dim. 29/11 · 21:00");
@@ -24,4 +24,10 @@ it("formate les points", () => {
 
 it("garde les deux derniers groupes d'un numéro non français", () => {
   expect(maskPhone("+4915112345678")).toMatch(/78$/);
+});
+
+it("rang en toutes lettres : 1er, 2e…", () => {
+  expect(rankLabel(1)).toBe("1er");
+  expect(rankLabel(2)).toBe("2e");
+  expect(rankLabel(11)).toBe("11e");
 });
