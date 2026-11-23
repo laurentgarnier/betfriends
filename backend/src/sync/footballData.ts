@@ -1,17 +1,294 @@
 import { LEAGUES } from "../domain/competitions";
+import { fromFootballData, type MatchStatus } from "../domain/status";
 import type { Env } from "../env";
+import { recomputeMatch } from "../services/points";
+import { logSync } from "./log";
 
-/** Implémentation provisoire (Task 9 la remplace par la vraie synchro). Renvoie la saison. */
-export async function ensureCompetition(env: Env, code: string): Promise<number> {
+export type Fetch = typeof fetch;
+
+const BASE_URL = "https://api.football-data.org/v4";
+
+// Formes de réponse football-data.org v4 (seuls les champs utilisés)
+type FdTeam = { id: number | null; name: string | null; shortName?: string | null; tla?: string | null; crest?: string | null };
+type FdCompetition = { name?: string; currentSeason: { startDate: string; currentMatchday?: number | null } };
+type FdMatch = {
+  id: number;
+  utcDate: string;
+  status: string;
+  matchday: number | null;
+  homeTeam: FdTeam;
+  awayTeam: FdTeam;
+  score?: { fullTime?: { home: number | null; away: number | null } };
+};
+type FdStandingRow = {
+  position: number;
+  team: { id: number };
+  playedGames: number;
+  won: number;
+  draw: number;
+  lost: number;
+  points: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalDifference: number;
+};
+type FdStandings = { standings: { type: string; table: FdStandingRow[] }[] };
+
+export type MatchesFilter = { dateFrom?: string; dateTo?: string; matchday?: number };
+
+export class FootballDataHttpError extends Error {
+  constructor(readonly status: number, statusText: string) {
+    super(`HTTP ${status} ${statusText}`.trim());
+  }
+}
+
+/** Client football-data.org v4. Le fetch par défaut est résolu à l'appel (remplaçable dans les tests). */
+export function footballData(token: string, f: Fetch = (input, init) => fetch(input, init)) {
+  async function get<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
+    const url = new URL(BASE_URL + path);
+    for (const [k, v] of Object.entries(params)) if (v !== undefined) url.searchParams.set(k, String(v));
+    const res = await f(url.toString(), { headers: { "X-Auth-Token": token } });
+    if (!res.ok) {
+      await res.body?.cancel();
+      throw new FootballDataHttpError(res.status, res.statusText);
+    }
+    return (await res.json()) as T;
+  }
+  return {
+    competition: (code: string) => get<FdCompetition>(`/competitions/${code}`),
+    teams: (code: string, season: number) => get<{ teams: FdTeam[] }>(`/competitions/${code}/teams`, { season }),
+    matches: (code: string, season: number, opts: MatchesFilter = {}) =>
+      get<{ matches: FdMatch[] }>(`/competitions/${code}/matches`, { season, ...opts }),
+    standings: (code: string, season: number) => get<FdStandings>(`/competitions/${code}/standings`, { season }),
+  };
+}
+
+const errorDetail = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Exécute une synchro : journalise le succès ou l'erreur, ne lève jamais. */
+async function guarded(db: D1Database, job: string, run: () => Promise<string | undefined>): Promise<void> {
+  let detail: string | undefined;
+  try {
+    detail = await run();
+  } catch (e) {
+    await logSync(db, job, false, errorDetail(e));
+    return;
+  }
+  await logSync(db, job, true, detail);
+}
+
+/** Exécute des requêtes dans l'ordre, par lots. */
+async function batchAll(db: D1Database, stmts: D1PreparedStatement[]): Promise<void> {
+  for (let i = 0; i < stmts.length; i += 100) await db.batch(stmts.slice(i, i + 100));
+}
+
+/** Saison de repli : année du dernier 1er août (UTC). */
+function provisionalSeason(): number {
   const now = new Date();
   const y = now.getUTCFullYear();
-  const season = now.getTime() >= Date.UTC(y, 7, 1) ? y : y - 1;
-  const league = LEAGUES[code];
-  await env.DB.prepare(
-    `INSERT INTO competitions (code, season, name, odds_sport_key, enabled) VALUES (?, ?, ?, ?, 1)
-     ON CONFLICT (code, season) DO UPDATE SET name = excluded.name, odds_sport_key = excluded.odds_sport_key, enabled = 1`,
-  )
-    .bind(code, season, league.name, league.oddsSportKey)
+  return now.getTime() >= Date.UTC(y, 7, 1) ? y : y - 1;
+}
+
+async function upsertCompetition(db: D1Database, code: string, season: number, name: string, currentMatchday: number | null) {
+  await db
+    .prepare(
+      `INSERT INTO competitions (code, season, name, current_matchday, odds_sport_key, enabled) VALUES (?, ?, ?, ?, ?, 1)
+       ON CONFLICT (code, season) DO UPDATE SET name = excluded.name, odds_sport_key = excluded.odds_sport_key, enabled = 1,
+         current_matchday = COALESCE(excluded.current_matchday, current_matchday)`,
+    )
+    .bind(code, season, name, currentMatchday, LEAGUES[code]?.oddsSportKey ?? null)
     .run();
+}
+
+/**
+ * Prépare la compétition pour une session : saison courante (football-data), ligne competitions activée,
+ * puis clubs, calendrier complet et classement. Si football-data est injoignable, repli sur la saison
+ * provisoire (la synchro quotidienne réessaiera) : la création de session n'échoue jamais pour ça.
+ */
+export async function ensureCompetition(env: Env, code: string, f?: Fetch): Promise<number> {
+  const db = env.DB;
+  const job = `referentiel:${code}`;
+  let comp: FdCompetition;
+  let season: number;
+  try {
+    comp = await footballData(env.FOOTBALL_DATA_TOKEN, f).competition(code);
+    season = Number(comp.currentSeason?.startDate?.slice(0, 4));
+    if (!Number.isInteger(season)) throw new Error(`currentSeason.startDate invalide : ${comp.currentSeason?.startDate}`);
+  } catch (e) {
+    season = provisionalSeason();
+    await upsertCompetition(db, code, season, LEAGUES[code]?.name ?? code, null);
+    await logSync(db, job, false, errorDetail(e));
+    return season;
+  }
+  await upsertCompetition(db, code, season, comp.name ?? LEAGUES[code]?.name ?? code, comp.currentSeason.currentMatchday ?? null);
+  await syncTeams(env, code, season, f);
+  await syncMatches(env, code, season, undefined, f);
+  await syncStandings(env, code, season, f);
+  await logSync(db, job, true);
   return season;
+}
+
+const upsertTeam = (db: D1Database, t: FdTeam) =>
+  db
+    .prepare(
+      `INSERT INTO teams (id, name, short_name, tla, crest_url) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name, short_name = excluded.short_name, tla = excluded.tla, crest_url = excluded.crest_url`,
+    )
+    .bind(t.id, t.name ?? String(t.id), t.shortName ?? null, t.tla ?? null, t.crest ?? null);
+
+const insertTeamIfMissing = (db: D1Database, t: FdTeam) =>
+  db
+    .prepare("INSERT INTO teams (id, name, short_name, tla, crest_url) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING")
+    .bind(t.id, t.name ?? String(t.id), t.shortName ?? null, t.tla ?? null, t.crest ?? null);
+
+/** Clubs de la compétition (nom, nom court, sigle, écusson) ; les correspondances SportAPI/cotes sont conservées. */
+export async function syncTeams(env: Env, code: string, season: number, f?: Fetch): Promise<void> {
+  const db = env.DB;
+  await guarded(db, `football-data:teams:${code}`, async () => {
+    const { teams } = await footballData(env.FOOTBALL_DATA_TOKEN, f).teams(code, season);
+    const valid = teams.filter((t) => t.id != null);
+    await batchAll(db, valid.map((t) => upsertTeam(db, t)));
+    return `${valid.length} clubs`;
+  });
+}
+
+type ExistingMatch = {
+  id: number;
+  status: MatchStatus;
+  kickoff_utc: string;
+  matchday: number;
+  home_score: number | null;
+  away_score: number | null;
+  score_source: string | null;
+  admin_locked: number;
+};
+
+/**
+ * Calendrier, statuts et scores finaux. Ne touche jamais aux matchs admin_locked. Le score football-data
+ * (retardé) ne remplace pas un score final SportAPI : en cas d'écart, alerte dans sync_log.
+ * Recalcule les points des matchs dont le score ou le statut a changé.
+ */
+export async function syncMatches(env: Env, code: string, season: number, opts?: MatchesFilter, f?: Fetch): Promise<void> {
+  const db = env.DB;
+  const job = `football-data:matches:${code}`;
+  await guarded(db, job, async () => {
+    const { matches } = await footballData(env.FOOTBALL_DATA_TOKEN, f).matches(code, season, opts);
+    const existing = new Map(
+      (
+        await db
+          .prepare(
+            `SELECT id, status, kickoff_utc, matchday, home_score, away_score, score_source, admin_locked
+               FROM matches WHERE id IN (SELECT value FROM json_each(?))`,
+          )
+          .bind(JSON.stringify(matches.map((m) => m.id)))
+          .all<ExistingMatch>()
+      ).results.map((r) => [r.id, r]),
+    );
+    const now = new Date().toISOString();
+    const teamStmts: D1PreparedStatement[] = [];
+    const seenTeams = new Set<number>();
+    const matchStmts: D1PreparedStatement[] = [];
+    const changed: number[] = [];
+
+    for (const m of matches) {
+      let status: MatchStatus;
+      try {
+        status = fromFootballData(m.status);
+      } catch {
+        await logSync(db, job, false, `statut inconnu « ${m.status} » match ${m.id}`);
+        continue;
+      }
+      if (m.homeTeam?.id == null || m.awayTeam?.id == null || m.matchday == null) {
+        await logSync(db, job, false, `match ${m.id} incomplet (clubs ou journée inconnus)`);
+        continue;
+      }
+      for (const t of [m.homeTeam, m.awayTeam]) {
+        if (!seenTeams.has(t.id!)) {
+          seenTeams.add(t.id!);
+          teamStmts.push(insertTeamIfMissing(db, t));
+        }
+      }
+      const fh = m.score?.fullTime?.home ?? null;
+      const fa = m.score?.fullTime?.away ?? null;
+      const hasScore = fh !== null && fa !== null;
+      const ex = existing.get(m.id);
+
+      if (!ex) {
+        matchStmts.push(
+          db
+            .prepare(
+              `INSERT INTO matches (id, competition_code, season, matchday, kickoff_utc, home_team_id, away_team_id, status,
+                                    home_score, away_score, score_source, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            )
+            .bind(m.id, code, season, m.matchday, m.utcDate, m.homeTeam.id, m.awayTeam.id, status,
+              hasScore ? fh : null, hasScore ? fa : null, hasScore ? "football-data" : null, now),
+        );
+        continue;
+      }
+      if (ex.admin_locked) continue;
+
+      let newStatus = status;
+      let home = ex.home_score;
+      let away = ex.away_score;
+      let source = ex.score_source;
+      if (ex.score_source === "sportapi" && ex.status === "FINISHED") {
+        // score final SportAPI : football-data (retardé) ne sert que de contrôle
+        newStatus = ex.status;
+        if (status === "FINISHED" && hasScore && (fh !== ex.home_score || fa !== ex.away_score)) {
+          await logSync(db, job, false, `écart de score match ${m.id}`);
+        }
+      } else if (ex.score_source === "sportapi" && ex.status === "LIVE" && status !== "FINISHED") {
+        // direct SportAPI en cours : football-data, en retard, ne le fait pas reculer
+        newStatus = ex.status;
+      } else if (hasScore) {
+        home = fh;
+        away = fa;
+        source = "football-data";
+      }
+
+      const scoreOrStatusChanged = newStatus !== ex.status || home !== ex.home_score || away !== ex.away_score;
+      if (!scoreOrStatusChanged && m.utcDate === ex.kickoff_utc && m.matchday === ex.matchday && source === ex.score_source) continue;
+      matchStmts.push(
+        db
+          .prepare(
+            `UPDATE matches SET matchday = ?, kickoff_utc = ?, status = ?, home_score = ?, away_score = ?, score_source = ?, updated_at = ?
+              WHERE id = ? AND admin_locked = 0`,
+          )
+          .bind(m.matchday, m.utcDate, newStatus, home, away, source, now, m.id),
+      );
+      if (scoreOrStatusChanged) changed.push(m.id);
+    }
+
+    await batchAll(db, [...teamStmts, ...matchStmts]);
+    for (const id of changed) await recomputeMatch(db, id);
+    return `${matches.length} matchs reçus, ${changed.length} recalculés`;
+  });
+}
+
+/** Classement général (standings type TOTAL), stocké normalisé dans competitions.standings_json. */
+export async function syncStandings(env: Env, code: string, season: number, f?: Fetch): Promise<void> {
+  const db = env.DB;
+  await guarded(db, `football-data:standings:${code}`, async () => {
+    const data = await footballData(env.FOOTBALL_DATA_TOKEN, f).standings(code, season);
+    const total = data.standings?.find((s) => s.type === "TOTAL");
+    if (!total) throw new Error("classement TOTAL absent de la réponse");
+    const rows = total.table.map((r) => ({
+      position: r.position,
+      teamId: r.team.id,
+      playedGames: r.playedGames,
+      won: r.won,
+      draw: r.draw,
+      lost: r.lost,
+      points: r.points,
+      goalsFor: r.goalsFor,
+      goalsAgainst: r.goalsAgainst,
+      goalDifference: r.goalDifference,
+    }));
+    await db
+      .prepare("UPDATE competitions SET standings_json = ?, standings_updated_at = ? WHERE code = ? AND season = ?")
+      .bind(JSON.stringify(rows), new Date().toISOString(), code, season)
+      .run();
+    return `${rows.length} lignes`;
+  });
 }
