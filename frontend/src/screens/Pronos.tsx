@@ -49,6 +49,10 @@ function PronosBody({ session }: { session: MeSession }) {
     () => new Map((standings.data?.table ?? []).map((r) => [r.team.id, r.form] as const)),
     [standings.data],
   );
+  const ranks = useMemo(
+    () => new Map((standings.data?.table ?? []).map((r) => [r.team.id, r.position] as const)),
+    [standings.data],
+  );
 
   const [now, setNow] = useState(() => Date.now());
   const watched = !!view.data && view.data.matches.some((m) => isWatched(m, now));
@@ -163,6 +167,7 @@ function PronosBody({ session }: { session: MeSession }) {
                   x2Available={x2Available}
                   alsoFor={alsoFor}
                   forms={forms}
+                  ranks={ranks}
                   onChanged={view.reload}
                 />
               ))}

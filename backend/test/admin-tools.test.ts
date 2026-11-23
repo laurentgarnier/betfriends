@@ -61,6 +61,13 @@ describe("outils admin", () => {
     expect((await api("/admin/sync-log?limit=9999", {}, admin)).status).toBe(200);
   });
 
+  it("DELETE /admin/sync-log vide le journal", async () => {
+    await env.DB.prepare("INSERT INTO sync_log (job, started_at, ok, detail) VALUES ('a', 't1', 1, NULL), ('odds', 't2', 0, 'club inconnu: Foo')").run();
+    expect((await send("DELETE", "/admin/sync-log", undefined)).status).toBe(401);
+    expect(await json(await send("DELETE", "/admin/sync-log", undefined, admin))).toEqual({ deleted: 2 });
+    expect((await json(await api("/admin/sync-log", {}, admin))).entries).toEqual([]);
+  });
+
   it("POST /admin/sync/:job : job inconnu 400, live 200", async () => {
     expect((await send("POST", "/admin/sync/nope", undefined, admin)).status).toBe(400);
     const r = await send("POST", "/admin/sync/live", undefined, admin);

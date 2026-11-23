@@ -40,11 +40,14 @@ function errorText(e: unknown): string {
   return (e as Error).message;
 }
 
-/** Nom court du club, avec ses pastilles de forme en petit dessous quand elles sont connues. */
-function TeamLabel({ team, form }: { team: Team; form?: Form[] }) {
+/** Nom court du club suivi de son classement, avec ses pastilles de forme en petit dessous quand elles sont connues. */
+function TeamLabel({ team, form, rank }: { team: Team; form?: Form[]; rank?: number }) {
   return (
     <span class="mr-label">
-      <span class="mr-name">{team.shortName ?? team.name}</span>
+      <span class="mr-title">
+        <span class="mr-name">{team.shortName ?? team.name}</span>
+        {rank !== undefined && <span class="mr-rank">({rank})</span>}
+      </span>
       {form && form.length > 0 && <FormDots form={form} />}
     </span>
   );
@@ -57,6 +60,7 @@ export function MatchRow({
   x2Available,
   alsoFor = [],
   forms,
+  ranks,
   onChanged,
 }: {
   match: MatchdayMatch;
@@ -66,6 +70,8 @@ export function MatchRow({
   alsoFor?: string[];
   /** Forme récente par id de club (classement de la compétition) ; absente = pas de pastilles. */
   forms?: ReadonlyMap<number, Form[]>;
+  /** Classement par id de club ; absent = pas de rang affiché. */
+  ranks?: ReadonlyMap<number, number>;
   onChanged: () => void;
 }) {
   const online = useOnline();
@@ -296,7 +302,7 @@ export function MatchRow({
               ⭐
             </span>
           )}
-          <TeamLabel team={match.home} form={forms?.get(match.home.id)} />
+          <TeamLabel team={match.home} form={forms?.get(match.home.id)} rank={ranks?.get(match.home.id)} />
           <Crest team={match.home} size={22} />
         </span>
         <span class="mr-score">
@@ -328,7 +334,7 @@ export function MatchRow({
         </span>
         <span class="mr-team away">
           <Crest team={match.away} size={22} />
-          <TeamLabel team={match.away} form={forms?.get(match.away.id)} />
+          <TeamLabel team={match.away} form={forms?.get(match.away.id)} rank={ranks?.get(match.away.id)} />
         </span>
       </div>
       <div class="mr-sub">

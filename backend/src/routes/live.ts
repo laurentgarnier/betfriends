@@ -42,8 +42,8 @@ liveRoutes.get("/", async (c) => {
   const rows = await db
     .prepare(
       `SELECT m.id, m.competition_code, m.matchday, m.kickoff_utc, m.status, m.live_minute, m.home_score, m.away_score,
-              h.id AS h_id, h.name AS h_name, h.short_name AS h_short, h.crest_url AS h_crest,
-              a.id AS a_id, a.name AS a_name, a.short_name AS a_short, a.crest_url AS a_crest,
+              h.id AS h_id, h.name AS h_name, COALESCE(h.display_name, h.short_name) AS h_short, h.crest_url AS h_crest,
+              a.id AS a_id, a.name AS a_name, COALESCE(a.display_name, a.short_name) AS a_short, a.crest_url AS a_crest,
               p.home AS p_home, p.away AS p_away
          FROM matches m
          JOIN teams h ON h.id = m.home_team_id

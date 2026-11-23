@@ -52,6 +52,17 @@ export function SyncLog() {
     }
   };
 
+  const clearLog = async () => {
+    if (!confirm("Vider tout le journal des synchronisations ?")) return;
+    try {
+      await api("DELETE", "/admin/sync-log");
+      showToast("Journal vidé");
+      log.reload();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Une erreur est survenue", "error");
+    }
+  };
+
   const exportCsv = async (table: string) => {
     try {
       await download(table);
@@ -72,8 +83,16 @@ export function SyncLog() {
       {running && <p class="muted">Synchronisation en cours…</p>}
       {summary && <p class="admin-summary">{summary}</p>}
       {error && <p class="form-error">{error}</p>}
-      <h2 class="admin-h">Journal</h2>
+      <div class="admin-h-row">
+        <h2 class="admin-h">Journal</h2>
+        {log.data && log.data.entries.length > 0 && (
+          <button type="button" class="link-btn" onClick={clearLog}>
+            Vider le journal
+          </button>
+        )}
+      </div>
       {log.error && <p class="form-error">{log.error.message}</p>}
+      {log.data && log.data.entries.length === 0 && <p class="muted">Journal vide</p>}
       <ul class="plain-list admin-log">
         {log.data?.entries.map((e) => (
           <li key={e.id} class={`card admin-log-row${e.ok ? "" : " fail"}`}>

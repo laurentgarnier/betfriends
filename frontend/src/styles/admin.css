@@ -173,3 +173,9 @@
   margin: 0;
   font: inherit;
 }
+.admin-h-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}

@@ -141,6 +141,20 @@ it("affiche la forme des deux clubs sous leurs noms", async () => {
   expect(within(psgRow).queryByRole("img", { name: /^Forme/ })).toBeNull();
 });
 
+it("affiche le classement des clubs entre parenthèses", async () => {
+  const row = (position: number, id: number, name: string) => ({
+    position, team: team(id, name), points: 0, playedGames: 5, goalDifference: 0, won: 0, draw: 0, lost: 0, form: [],
+  });
+  handlers["GET /competitions/FL1/standings"] = () =>
+    json(200, { updatedAt: null, table: [row(3, 100, "Lens"), row(12, 101, "Lyon")] });
+  open();
+  const lensRow = (await screen.findByText("Lens")).closest(".match-row") as HTMLElement;
+  await within(lensRow).findByText("(3)");
+  expect(within(lensRow).getByText("(12)")).toBeTruthy();
+  const psgRow = screen.getByText("PSG").closest(".match-row") as HTMLElement;
+  expect(within(psgRow).queryByText(/^\(\d+\)$/)).toBeNull();
+});
+
 it("enregistre le prono quand les deux scores sont saisis", async () => {
   let sent: unknown;
   handlers["PUT /predictions/10"] = (b) => {

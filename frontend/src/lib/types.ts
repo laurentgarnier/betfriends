@@ -209,5 +209,14 @@ export type ResetRequest = { id: number; userId: number; phone: string; pseudo: 
 export type ResetRequests = { requests: ResetRequest[] };
 export type SyncEntry = { id: number; job: string; startedAt: string; ok: boolean; detail: string | null };
 export type SyncLog = { entries: SyncEntry[] };
-export type TeamMapping = { id: number; name: string; sportapiName: string | null; oddsName: string | null };
+export type TeamMapping = {
+  id: number;
+  name: string;
+  /** Nom court fourni par football-data (synchronisé). */
+  shortName: string | null;
+  /** Nom d'affichage choisi par l'admin, prioritaire sur shortName. */
+  displayName: string | null;
+  sportapiName: string | null;
+  oddsName: string | null;
+};
 export type TeamMappings = { teams: TeamMapping[]; unmatched: string[] };

@@ -39,8 +39,8 @@ type StandingEntry = {
 };
 
 const MATCH_SELECT = `SELECT m.id, m.kickoff_utc, m.status, m.live_minute, m.matchday, m.home_score, m.away_score,
-         h.id AS h_id, h.name AS h_name, h.short_name AS h_short, h.crest_url AS h_crest,
-         a.id AS a_id, a.name AS a_name, a.short_name AS a_short, a.crest_url AS a_crest
+         h.id AS h_id, h.name AS h_name, COALESCE(h.display_name, h.short_name) AS h_short, h.crest_url AS h_crest,
+         a.id AS a_id, a.name AS a_name, COALESCE(a.display_name, a.short_name) AS a_short, a.crest_url AS a_crest
     FROM matches m
     JOIN teams h ON h.id = m.home_team_id
     JOIN teams a ON a.id = m.away_team_id`;
@@ -130,7 +130,7 @@ competitionRoutes.get("/:code/standings", async (c) => {
 
   const teams = new Map<number, Team>();
   const teamRows = await db
-    .prepare("SELECT id, name, short_name, crest_url FROM teams WHERE id IN (SELECT value FROM json_each(?))")
+    .prepare("SELECT id, name, COALESCE(display_name, short_name) AS short_name, crest_url FROM teams WHERE id IN (SELECT value FROM json_each(?))")
     .bind(JSON.stringify(entries.map((e) => e.teamId)))
     .all<{ id: number; name: string; short_name: string | null; crest_url: string | null }>();
   for (const t of teamRows.results) teams.set(t.id, { id: t.id, name: t.name, shortName: t.short_name, crest: t.crest_url });
@@ -187,7 +187,7 @@ teamRoutes.get("/:id", async (c) => {
   if (!/^\d+$/.test(raw)) throw new ApiError(404, "not_found", "Équipe introuvable");
   const id = Number(raw);
   const t = await db
-    .prepare("SELECT id, name, short_name, crest_url FROM teams WHERE id = ?")
+    .prepare("SELECT id, name, COALESCE(display_name, short_name) AS short_name, crest_url FROM teams WHERE id = ?")
     .bind(id)
     .first<{ id: number; name: string; short_name: string | null; crest_url: string | null }>();
   if (!t) throw new ApiError(404, "not_found", "Équipe introuvable");

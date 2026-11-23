@@ -98,6 +98,50 @@ it("un nom de correspondance vidé est envoyé à null", async () => {
   expect(calls.find((c) => c.key === "PATCH /admin/teams/4")!.body).toEqual({ sportapi_name: null });
 });
 
+it("le nom affiché d'un club est envoyé, le nom court officiel sert d'indication", async () => {
+  handlers["GET /admin/teams/mapping"] = () =>
+    json(200, { teams: [{ id: 5, name: "Olympique Lyonnais", shortName: "Lyon", displayName: null, sportapiName: null, oddsName: null }], unmatched: [] });
+  handlers["PATCH /admin/teams/5"] = () => json(200, {});
+  open("#/admin/teams");
+  const input = (await screen.findByLabelText("Nom affiché Olympique Lyonnais")) as HTMLInputElement;
+  expect(input.placeholder).toBe("Lyon");
+  fireEvent.input(input, { target: { value: " OL " } });
+  fireEvent.click(screen.getByLabelText("Enregistrer Olympique Lyonnais"));
+  await waitFor(() => expect(calls.find((c) => c.key === "PATCH /admin/teams/5")?.body).toEqual({ display_name: "OL" }));
+});
+
+it("« Tout est OK » efface les alertes de correspondance", async () => {
+  let unmatched = ["club inconnu: Foo"];
+  handlers["GET /admin/teams/mapping"] = () => json(200, { teams: [], unmatched });
+  handlers["DELETE /admin/teams/unmatched"] = () => {
+    unmatched = [];
+    return json(200, { deleted: 1 });
+  };
+  open("#/admin/teams");
+  fireEvent.click(await screen.findByRole("button", { name: /Tout est OK/ }));
+  await waitFor(() => expect(screen.queryByText("club inconnu: Foo")).toBeNull());
+  expect(calls.some((c) => c.key === "DELETE /admin/teams/unmatched")).toBe(true);
+});
+
+it("« Vider le journal » demande confirmation puis vide le journal", async () => {
+  let entries = [{ id: 1, job: "odds", startedAt: "2026-11-20T10:00:00Z", ok: false, detail: "club inconnu: Foo" }];
+  handlers["GET /admin/sync-log?limit=50"] = () => json(200, { entries });
+  handlers["DELETE /admin/sync-log"] = () => {
+    entries = [];
+    return json(200, { deleted: 1 });
+  };
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  try {
+    open("#/admin/sync");
+    fireEvent.click(await screen.findByRole("button", { name: "Vider le journal" }));
+    await screen.findByText("Journal vide");
+    expect(confirm).toHaveBeenCalled();
+    expect(calls.some((c) => c.key === "DELETE /admin/sync-log")).toBe(true);
+  } finally {
+    confirm.mockRestore();
+  }
+});
+
 it("la synchro cotes appelle POST /admin/sync/odds", async () => {
   handlers["GET /admin/sync-log?limit=50"] = () =>
     json(200, {

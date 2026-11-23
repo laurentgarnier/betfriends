@@ -112,6 +112,7 @@ Accessible à tout parieur connecté, indépendamment des pronostics, pour chaqu
 - ✅ Chaque issue d'un match (victoire domicile / nul / victoire extérieur) a une cote, connue **avant** le match.
 - ✅ La cote est **figée** au moment du verrouillage du match : c'est elle qui sert au calcul des points.
 - ✅ Source : **API de cotes externe**, avec **calcul maison en secours** si l'API ne fournit pas de cote pour un match (panne, quota, match absent).
+- ✅ L'administrateur peut choisir le **nom affiché** de chaque club (ex. « OL » pour l'Olympique Lyonnais) ; il remplace le nom court officiel partout dans l'appli.
 - ✅ La cote maison s'appuie sur le classement, la forme récente et l'avantage du terrain ; sa provenance (API / maison / saisie admin) est conservée pour chaque match.
 - ✅ Les cotes sont visibles par les parieurs dès qu'elles sont connues, avec les points potentiels de chaque issue.
 

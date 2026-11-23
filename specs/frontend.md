@@ -52,7 +52,7 @@
 3. Bouton « Copier le message d'invitation » : texte prêt à coller dans un SMS/WhatsApp, par ex. :
    « Rejoins "Les potes" sur BetFriends : <lien>. Connecte-toi avec ton numéro et le mot de passe : K7PX3MQA. Enjeu : le dernier paie l'apéro 🍻 »
 4. Voit les demandes de réinitialisation (pastille sur l'onglet Admin) et réinitialise en un clic (même bouton de copie du message).
-5. Corrige un score / une cote, vérifie la correspondance des clubs, consulte le journal des synchros.
+5. Corrige un score / une cote, choisit le nom affiché des clubs et vérifie leur correspondance, consulte le journal des synchros (qu'il peut vider une fois tout en ordre).
 6. Le détail des écrans est en §5.7.
 
 ## 5. Écrans
@@ -83,7 +83,7 @@
   │ Terminé 🔒 Ton prono 1-0 · +0 pts               │
   ╰─────────────────────────────────────────────────╯
 ```
-- **Ligne 1** : `[X2] Domicile [écu] [score] – [score] [écu] Extérieur`. Le nom du club qui reçoit est aligné à droite contre son écusson, celui du visiteur à gauche après le sien (nom court, à défaut le nom complet, tronqué par « … » s'il est trop long) ; le bloc des scores est centré. Sous chaque nom, en petit : les pastilles de forme du club (5 derniers matchs, V vert / N gris / D rouge, la plus récente à droite), lues dans le classement de la compétition ; rien si la forme n'est pas connue.
+- **Ligne 1** : `[X2] Domicile [écu] [score] – [score] [écu] Extérieur`. Le nom du club qui reçoit est aligné à droite contre son écusson, celui du visiteur à gauche après le sien (nom affiché choisi par l'admin, sinon nom court, à défaut le nom complet, tronqué par « … » s'il est trop long), suivi en petit et en gris de son **rang au classement entre parenthèses**, ex. « OL (3) » (rien si le classement n'est pas connu) ; le bloc des scores est centré. Sous chaque nom, en petit : les pastilles de forme du club (5 derniers matchs, V vert / N gris / D rouge, la plus récente à droite), lues dans le classement de la compétition ; rien si la forme n'est pas connue.
 - **Joker X2** en pastille entière en début de ligne, jamais rognée : pastille or « X2 » quand il est posé (toucher pour le retirer) ; pastille « X2 » en pointillés quand il est disponible (toucher pour le poser) ; emplacement invisible de même largeur sinon (verrouillé sans joker, ou joker déjà posé ailleurs), pour garder l'alignement.
 - Match non verrouillé : deux cases de score 30×30 aux coins arrondis (vides : fond gris clair et « – » ; remplies : fond orange pâle).
 - Match verrouillé : le score réel en gras à la place des cases (rouge en direct), « – » tant qu'il n'y a pas de score.
@@ -180,7 +180,11 @@ Deux sous-onglets : **Journées** et **Classement**.
 **Accueil admin**
 - En haut, ce qui demande une action : bandeau rouge « N demandes de nouveau mot de passe » → liste des demandes.
 - Sessions : carte par session (nom, état *en cours / à venir / terminée*, compétition, période, nombre de parieurs, X2, enjeu) ; bouton « + Nouvelle session ».
-- Outils : tous les parieurs, corriger un score / une cote, correspondance des clubs (pastille si un club n'est pas reconnu), synchros (état de la dernière), export CSV.
+- Outils : tous les parieurs, corriger un score / une cote, noms et correspondance des clubs (pastille si un club n'est pas reconnu), synchros (état de la dernière), export CSV.
+
+**Clubs** : pour chaque club, **nom affiché** (ex. « OL » pour l'Olympique Lyonnais ; vide = nom court officiel, rappelé en indication), nom SportAPI et nom The Odds API (vides = correspondance automatique). En haut, les noms non reconnus par les synchros (direct, cotes) avec un bouton « Tout est OK, effacer ces alertes » qui fait disparaître la pastille.
+
+**Synchronisations** : lancement manuel par tâche, journal des 50 dernières exécutions avec un lien « Vider le journal » (après confirmation ; efface aussi la pastille des clubs), export CSV.
 
 **Nouvelle session** (un seul écran)
 - Nom, compétition (liste des championnats), journée de début, journée de fin, enjeu (texte libre), jokers X2 par parieur (boutons − / +).

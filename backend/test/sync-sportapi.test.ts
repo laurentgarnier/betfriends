@@ -375,10 +375,10 @@ describe("admin : correspondance des clubs", () => {
     expect(r.status).toBe(200);
     const body = await json(r);
     expect(body.teams).toHaveLength(5);
-    expect(body.teams.find((t: { id: number }) => t.id === 524)).toEqual({
+    expect(body.teams.find((t: { id: number }) => t.id === 524)).toMatchObject({
       id: 524, name: "Paris Saint-Germain FC", sportapiName: "Paris Saint Germain", oddsName: "Paris Saint Germain",
     });
-    expect(body.teams.find((t: { id: number }) => t.id === 516)).toEqual({ id: 516, name: "Olympique de Marseille", sportapiName: null, oddsName: null });
+    expect(body.teams.find((t: { id: number }) => t.id === 516)).toMatchObject({ id: 516, name: "Olympique de Marseille", displayName: null, sportapiName: null, oddsName: null });
     expect([...body.unmatched].sort()).toEqual(["club inconnu: Foo", "match non trouvé: A - B"]);
   });
 
@@ -393,14 +393,44 @@ describe("admin : correspondance des clubs", () => {
   it("PATCH /admin/teams/:id → noms corrigés (vide → null), 404 si inconnu", async () => {
     const r = await send("PATCH", "/admin/teams/524", { sportapi_name: "  PSG  ", odds_name: "Paris SG" }, admin);
     expect(r.status).toBe(200);
-    expect(await json(r)).toEqual({ id: 524, name: "Paris Saint-Germain FC", sportapiName: "PSG", oddsName: "Paris SG" });
+    expect(await json(r)).toMatchObject({ id: 524, name: "Paris Saint-Germain FC", sportapiName: "PSG", oddsName: "Paris SG" });
     const r2 = await send("PATCH", "/admin/teams/524", { sportapi_name: "" }, admin);
-    expect(await json(r2)).toEqual({ id: 524, name: "Paris Saint-Germain FC", sportapiName: null, oddsName: "Paris SG" });
+    expect(await json(r2)).toMatchObject({ id: 524, name: "Paris Saint-Germain FC", sportapiName: null, oddsName: "Paris SG" });
     expect((await send("PATCH", "/admin/teams/1", { sportapi_name: "x" }, admin)).status).toBe(404);
     expect((await send("PATCH", "/admin/teams/524", { sportapi_name: 12 }, admin)).status).toBe(400);
   });
 
+  it("PATCH display_name : nom d'affichage prioritaire sur le nom court, vide → retour au nom court", async () => {
+    const r = await send("PATCH", "/admin/teams/524", { display_name: "  Paris  " }, admin);
+    expect(r.status).toBe(200);
+    expect(await json(r)).toMatchObject({ id: 524, displayName: "Paris" });
+    const team = await json(await send("GET", "/teams/524", undefined, admin));
+    expect(team.team.shortName).toBe("Paris");
+    await send("PATCH", "/admin/teams/524", { display_name: "" }, admin);
+    const row = await env.DB.prepare("SELECT display_name, short_name FROM teams WHERE id = 524").first<{ display_name: string | null; short_name: string | null }>();
+    expect(row!.display_name).toBeNull();
+    expect((await json(await send("GET", "/teams/524", undefined, admin))).team.shortName).toBe(row!.short_name);
+    expect((await send("PATCH", "/admin/teams/524", { display_name: "x".repeat(31) }, admin)).status).toBe(400);
+    expect((await send("PATCH", "/admin/teams/524", { display_name: 3 }, admin)).status).toBe(400);
+  });
+
+  it("DELETE /admin/teams/unmatched efface seulement les alertes de correspondance", async () => {
+    await env.DB.prepare(
+      `INSERT INTO sync_log (job, started_at, ok, detail) VALUES
+         ('live', 't1', 0, 'match non trouvé: A - B'),
+         ('odds', 't2', 0, 'club inconnu: Foo'),
+         ('live', 't3', 0, 'HTTP 429'),
+         ('odds', 't4', 1, NULL)`,
+    ).run();
+    const r = await send("DELETE", "/admin/teams/unmatched", undefined, admin);
+    expect(await json(r)).toEqual({ deleted: 2 });
+    expect((await json(await send("GET", "/admin/teams/mapping", undefined, admin))).unmatched).toEqual([]);
+    const left = await env.DB.prepare("SELECT COUNT(*) AS n FROM sync_log").first<{ n: number }>();
+    expect(left!.n).toBe(2);
+  });
+
   it("réservé aux admins", async () => {
+    expect((await send("DELETE", "/admin/teams/unmatched", undefined)).status).toBe(401);
     expect((await send("GET", "/admin/teams/mapping", undefined)).status).toBe(401);
   });
 });

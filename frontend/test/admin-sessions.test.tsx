@@ -89,7 +89,7 @@ it("la barre d'onglets reste visible en admin, onglet Admin actif, et ramène au
 it("la pastille des clubs reprend le nombre de non-appariés", async () => {
   handlers["GET /admin/teams/mapping"] = () => json(200, { teams: [], unmatched: ["A", "B"] });
   open("#/admin");
-  const link = await screen.findByRole("link", { name: /Correspondance des clubs/ });
+  const link = await screen.findByRole("link", { name: /correspondance des clubs/i });
   await waitFor(() => expect(within(link).getByText("2")).toBeTruthy());
 });
 

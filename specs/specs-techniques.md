@@ -262,7 +262,8 @@ CREATE TABLE teams (
   id INTEGER PRIMARY KEY,                   -- id football-data
   name TEXT NOT NULL, short_name TEXT, tla TEXT, crest_url TEXT,
   sportapi_name TEXT,                       -- correspondance SportAPI (auto + correction admin)
-  odds_name TEXT                            -- correspondance The Odds API
+  odds_name TEXT,                           -- correspondance The Odds API
+  display_name TEXT                         -- nom affiché choisi par l'admin (migration 0004), prioritaire sur short_name
 );
 CREATE TABLE matches (
   id INTEGER PRIMARY KEY,                   -- id football-data
@@ -482,7 +483,9 @@ Base : `https://betfriends-api.<compte>.workers.dev`. JSON en entrée et en sort
 | `POST /admin/sessions/{id}/close` | admin | Clôture manuelle (matchs reportés non joués = annulés pour la session). |
 | `POST /admin/sessions/{id}/members` · `DELETE …/members/{user_id}` | admin | Ajout / retrait (retrait = `left_at = now`). Réintégration d'un membre retiré : `joined_at = now`, `left_at = NULL`. |
 | `PATCH /admin/matches/{id}` | admin | `{homeScore?, awayScore?, status?, odds?: {home, draw, away}}` → `score_source = 'admin'` (score / statut) et/ou `odds_source = 'admin'` (cotes), puis recalcul (§5). Aucun de ces champs → `400 empty_patch`. |
-| `GET /admin/teams/mapping` · `PATCH /admin/teams/{id}` | admin | Correspondances SportAPI / Odds API. |
+| `GET /admin/teams/mapping` · `PATCH /admin/teams/{id}` | admin | Nom affiché (`display_name`, 30 car. max, vide → nom court) et correspondances SportAPI / Odds API. Les API publiques renvoient `shortName = COALESCE(display_name, short_name)`. |
+| `DELETE /admin/teams/unmatched` | admin | Efface du `sync_log` les alertes « match non trouvé » / « club inconnu » (pastille clubs). |
+| `GET /admin/sync-log?limit=` · `DELETE /admin/sync-log` | admin | Journal des synchros (50 par défaut, 200 max) ; DELETE le vide entièrement. |
 | `POST /admin/sync/{job}` | admin | Lance une synchro à la main. |
 | `GET /admin/export/{table}.csv` | admin | Export CSV. |
 | `POST /admin/bootstrap` | public, à usage unique | Crée le premier admin si aucun utilisateur n'existe ; exige l'en-tête `X-Bootstrap-Secret` = secret `BOOTSTRAP_SECRET`. |

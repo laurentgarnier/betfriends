@@ -407,6 +407,12 @@ adminRoutes.get("/sync-log", async (c) => {
   });
 });
 
+/** Vide le journal des synchronisations (et donc la pastille « clubs », qui en dérive). */
+adminRoutes.delete("/sync-log", async (c) => {
+  const r = await c.env.DB.prepare("DELETE FROM sync_log").run();
+  return c.json({ deleted: r.meta.changes ?? 0 });
+});
+
 const EXPORTS: Record<string, string> = {
   users: "SELECT id, phone, pseudo, must_change_password, role, failed_logins, locked_until, active, created_at FROM users",
   sessions: "SELECT * FROM sessions",
@@ -436,16 +442,33 @@ adminRoutes.get("/export/:file", async (c) => {
   return c.body(lines.join("\r\n") + "\r\n", 200, { "Content-Type": "text/csv; charset=utf-8" });
 });
 
-type TeamMappingRow ={ id: number; name: string; sportapi_name: string | null; odds_name: string | null };
-const teamMappingJson = (t: TeamMappingRow) => ({ id: t.id, name: t.name, sportapiName: t.sportapi_name, oddsName: t.odds_name });
+type TeamMappingRow = {
+  id: number;
+  name: string;
+  short_name: string | null;
+  display_name: string | null;
+  sportapi_name: string | null;
+  odds_name: string | null;
+};
+const teamMappingJson = (t: TeamMappingRow) => ({
+  id: t.id,
+  name: t.name,
+  shortName: t.short_name,
+  displayName: t.display_name,
+  sportapiName: t.sportapi_name,
+  oddsName: t.odds_name,
+});
+const TEAM_MAPPING_COLS = "id, name, short_name, display_name, sportapi_name, odds_name";
+/** Échecs de correspondance des synchros (direct SportAPI, cotes) : la pastille « clubs » de l'admin. */
+const UNMATCHED_WHERE = "ok = 0 AND (detail LIKE 'match non trouvé%' OR detail LIKE 'club inconnu%')";
 
 adminRoutes.get("/teams/mapping", async (c) => {
   const db = c.env.DB;
-  const teams = await db.prepare("SELECT id, name, sportapi_name, odds_name FROM teams ORDER BY name").all<TeamMappingRow>();
+  const teams = await db.prepare(`SELECT ${TEAM_MAPPING_COLS} FROM teams ORDER BY name`).all<TeamMappingRow>();
   const failures = await db
     .prepare(
       `SELECT detail, MAX(id) AS last FROM sync_log
-        WHERE ok = 0 AND (detail LIKE 'match non trouvé%' OR detail LIKE 'club inconnu%')
+        WHERE ${UNMATCHED_WHERE}
         GROUP BY detail ORDER BY last DESC LIMIT 50`,
     )
     .all<{ detail: string }>();
@@ -458,19 +481,37 @@ function parseMappingName(v: unknown, field: string): string | null {
   return v.trim() === "" ? null : v.trim();
 }
 
+/** Nom d'affichage : 30 caractères au plus ; vide ou null = nom court fourni par football-data. */
+function parseDisplayName(v: unknown): string | null {
+  if (v === null) return null;
+  if (typeof v !== "string" || v.trim().length > 30) throw bad("invalid_display_name", "Nom d'affichage invalide (30 caractères au plus)");
+  return v.trim() === "" ? null : v.trim();
+}
+
+/** Efface les alertes de correspondance (pastille « clubs ») une fois les noms corrigés. */
+adminRoutes.delete("/teams/unmatched", async (c) => {
+  const r = await c.env.DB.prepare(`DELETE FROM sync_log WHERE ${UNMATCHED_WHERE}`).run();
+  return c.json({ deleted: r.meta.changes ?? 0 });
+});
+
 adminRoutes.patch("/teams/:id", async (c) => {
   const id = paramId(c.req.param("id"));
   const body = await readJson(c.req.raw);
   const sportapi = body.sportapi_name !== undefined ? parseMappingName(body.sportapi_name, "sportapi_name") : undefined;
   const odds = body.odds_name !== undefined ? parseMappingName(body.odds_name, "odds_name") : undefined;
+  const display = body.display_name !== undefined ? parseDisplayName(body.display_name) : undefined;
   const db = c.env.DB;
-  const t = await db.prepare("SELECT id, name, sportapi_name, odds_name FROM teams WHERE id = ?").bind(id).first<TeamMappingRow>();
+  const t = await db.prepare(`SELECT ${TEAM_MAPPING_COLS} FROM teams WHERE id = ?`).bind(id).first<TeamMappingRow>();
   if (!t) throw new ApiError(404, "not_found", "Club inconnu");
   const updated: TeamMappingRow = {
     ...t,
     sportapi_name: sportapi !== undefined ? sportapi : t.sportapi_name,
     odds_name: odds !== undefined ? odds : t.odds_name,
+    display_name: display !== undefined ? display : t.display_name,
   };
-  await db.prepare("UPDATE teams SET sportapi_name = ?, odds_name = ? WHERE id = ?").bind(updated.sportapi_name, updated.odds_name, id).run();
+  await db
+    .prepare("UPDATE teams SET sportapi_name = ?, odds_name = ?, display_name = ? WHERE id = ?")
+    .bind(updated.sportapi_name, updated.odds_name, updated.display_name, id)
+    .run();
   return c.json(teamMappingJson(updated));
 });

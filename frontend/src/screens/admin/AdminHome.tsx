@@ -46,7 +46,7 @@ export function AdminHome() {
         <a href="#/admin/users">Tous les parieurs</a>
         <a href="#/admin/matches">Corriger un score / une cote</a>
         <a href="#/admin/teams">
-          Correspondance des clubs{unmatched > 0 && <span class="admin-badge">{unmatched}</span>}
+          Noms et correspondance des clubs{unmatched > 0 && <span class="admin-badge">{unmatched}</span>}
         </a>
         <a href="#/admin/sync">Synchronisations</a>
         <a href="#/admin/sync">Export CSV</a>
