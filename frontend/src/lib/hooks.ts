@@ -12,21 +12,32 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
   const [tick, setTick] = useState(0);
   const fnRef = useRef(fn);
   fnRef.current = fn;
+  // numéro de la requête attendue ; incrémenté dès reload() ou dès le rendu où deps change,
+  // sans attendre l'effet : une réponse arrivée entre-temps est ignorée
+  const reqId = useRef(0);
+  const prevDeps = useRef(deps);
+  if (deps.length !== prevDeps.current.length || deps.some((d, i) => !Object.is(d, prevDeps.current[i]))) {
+    prevDeps.current = deps;
+    reqId.current++;
+  }
 
   useEffect(() => {
-    let alive = true;
+    const id = ++reqId.current;
     setState((s) => ({ ...s, loading: true, error: undefined }));
     fnRef.current().then(
-      (data) => alive && setState({ data, error: undefined, loading: false }),
-      (error) => alive && setState((s) => ({ data: s.data, error: error as Error, loading: false })),
+      (data) => id === reqId.current && setState({ data, error: undefined, loading: false }),
+      (error) => id === reqId.current && setState((s) => ({ data: s.data, error: error as Error, loading: false })),
     );
     return () => {
-      alive = false;
+      reqId.current++;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);
 
-  const reload = useCallback(() => setTick((t) => t + 1), []);
+  const reload = useCallback(() => {
+    reqId.current++;
+    setTick((t) => t + 1);
+  }, []);
   return { ...state, reload };
 }
 
