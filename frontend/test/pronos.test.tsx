@@ -279,7 +279,8 @@ function deferred() {
   const promise = new Promise<Response>((r) => (resolve = r));
   return { promise, resolve };
 }
-const tick = () => new Promise((r) => setTimeout(r, 20));
+// > 35 ms : laisse passer les effets différés de Preact (afterPaint) avant de poursuivre
+const tick = () => new Promise((r) => setTimeout(r, 50));
 /** Journée dont le prono de M10 suit l'état « serveur ». */
 function serverState(initial: { home: number; away: number }) {
   const state = { pred: initial };
