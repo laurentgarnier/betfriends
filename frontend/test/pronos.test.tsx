@@ -413,3 +413,75 @@ it("erreur réseau : message en français", async () => {
   fireEvent.focusOut(away);
   await screen.findByText("Connexion impossible, réessaie");
 });
+
+// --- F10 : X2 juste après la saisie, sortie sans quitter la case ---
+
+const methodsAndPaths = () =>
+  fetchMock.mock.calls
+    .map(([url, init]) => `${(init as RequestInit).method} ${(url as string).replace("https://api.test", "")}`)
+    .filter((k) => !k.startsWith("GET"));
+
+it("X2 touché juste après la saisie : le prono part et aboutit avant le X2", async () => {
+  const pred = deferred();
+  handlers["PUT /predictions/10"] = () => pred.promise;
+  handlers["PUT /sessions/1/x2/10"] = () => json(200, { matchId: 10, x2: true });
+  open();
+  const home = await screen.findByLabelText("Score Lens");
+  const away = screen.getByLabelText("Score Lyon");
+  const slot = screen.getAllByRole("button", { name: "Poser le X2" })[0]!;
+  fireEvent.input(home, { target: { value: "2" } });
+  fireEvent.input(away, { target: { value: "1" } });
+  fireEvent.focusOut(away, { relatedTarget: slot }); // le bouton prend le focus, dans la ligne
+  fireEvent.click(slot);
+  await waitFor(() => expect(calls("PUT /predictions/10").length).toBe(1));
+  await tick();
+  expect(calls("PUT /sessions/1/x2/10").length).toBe(0); // attend la fin du prono
+  pred.resolve(json(200, { matchId: 10, home: 2, away: 1 }));
+  await waitFor(() => expect(calls("PUT /sessions/1/x2/10").length).toBe(1));
+  expect(methodsAndPaths()).toEqual(["PUT /predictions/10", "PUT /sessions/1/x2/10"]);
+  expect(screen.queryByText("Saisis d'abord ton prono")).toBeNull();
+});
+
+it("X2 avec un prono incomplet : pas d'envoi, message", async () => {
+  open();
+  const home = await screen.findByLabelText("Score Lens");
+  fireEvent.input(home, { target: { value: "2" } });
+  fireEvent.click(screen.getAllByRole("button", { name: "Poser le X2" })[0]!);
+  await screen.findByText("Saisis d'abord ton prono");
+  expect(methodsAndPaths()).toEqual([]);
+});
+
+it("X2 quand l'envoi du prono échoue : pas de X2, message du prono", async () => {
+  handlers["PUT /predictions/10"] = () => json(500, { error: { code: "internal", message: "Erreur serveur" } });
+  open();
+  const home = await screen.findByLabelText("Score Lens");
+  const away = screen.getByLabelText("Score Lyon");
+  fireEvent.input(home, { target: { value: "2" } });
+  fireEvent.input(away, { target: { value: "1" } });
+  fireEvent.click(screen.getAllByRole("button", { name: "Poser le X2" })[0]!);
+  await screen.findByText("Erreur serveur");
+  await tick();
+  expect(calls("PUT /sessions/1/x2/10").length).toBe(0);
+});
+
+it("démontage avec une saisie complète non envoyée : le prono part", async () => {
+  handlers["PUT /predictions/10"] = (b) => json(200, { matchId: 10, ...(b as object) });
+  const { unmount } = open();
+  const home = await screen.findByLabelText("Score Lens");
+  const away = screen.getByLabelText("Score Lyon");
+  fireEvent.input(home, { target: { value: "2" } });
+  fireEvent.input(away, { target: { value: "1" } });
+  unmount();
+  await waitFor(() => expect(putBodies()).toEqual([{ home: 2, away: 1 }]));
+});
+
+it("page masquée avec une saisie complète non envoyée : le prono part", async () => {
+  handlers["PUT /predictions/10"] = (b) => json(200, { matchId: 10, ...(b as object) });
+  open();
+  const home = await screen.findByLabelText("Score Lens");
+  const away = screen.getByLabelText("Score Lyon");
+  fireEvent.input(home, { target: { value: "2" } });
+  fireEvent.input(away, { target: { value: "1" } });
+  fireEvent(window, new Event("pagehide"));
+  await waitFor(() => expect(putBodies()).toEqual([{ home: 2, away: 1 }]));
+});

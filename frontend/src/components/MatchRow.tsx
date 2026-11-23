@@ -67,8 +67,9 @@ export function MatchRow({
   const confirmed = useRef<Score | null>(match.myPrediction);
   // dernier prono envoyé (ou confirmé) : sert à détecter une modification
   const sent = useRef<Score | null>(match.myPrediction);
-  // un envoi à la fois par ligne ; une sortie pendant l'envoi est rejouée ensuite
-  const inFlight = useRef(false);
+  // un envoi à la fois par ligne : chaîne en cours (rejeux compris) ; une
+  // sortie pendant l'envoi est rejouée ensuite avec les dernières valeurs
+  const chain = useRef<Promise<void> | null>(null);
   const pending = useRef(false);
   const x2Busy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -83,7 +84,7 @@ export function MatchRow({
   function resyncIfIdle() {
     const row = rowRef.current;
     if (row && row.contains(document.activeElement)) return; // saisie en cours
-    if (inFlight.current) return;
+    if (chain.current) return;
     if (!same(parse(values.current), sent.current)) return; // modification non envoyée
     sent.current = confirmed.current;
     setInputs(confirmed.current);
@@ -106,7 +107,6 @@ export function MatchRow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ph, pa]);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
 
   function show(s: Status, transient = false) {
     clearTimeout(timer.current);
@@ -114,24 +114,15 @@ export function MatchRow({
     if (transient) timer.current = setTimeout(() => setStatus(null), 2500);
   }
 
-  async function commit(): Promise<void> {
-    if (inFlight.current) {
-      pending.current = true; // rejoué avec les dernières valeurs à la fin de l'envoi
-      return;
-    }
+  /** Un envoi. Renvoie false si le match est verrouillé (on ne rejoue plus). */
+  async function sendOnce(): Promise<boolean> {
     const next = parse(values.current);
-    if (next === undefined) return; // un seul score : on attend l'autre
-    if (same(next, sent.current)) {
-      resyncIfIdle();
-      return;
-    }
+    if (next === undefined || same(next, sent.current)) return true; // incomplet ou inchangé
     if (!online || !navigator.onLine) {
       show({ kind: "error", text: "Hors ligne : prono non enregistré" });
-      return;
+      return true;
     }
     sent.current = next;
-    inFlight.current = true;
-    let locked = false;
     try {
       if (next) await api("PUT", `/predictions/${match.id}`, next);
       else await api("DELETE", `/predictions/${match.id}`);
@@ -139,30 +130,72 @@ export function MatchRow({
       setSaved(next);
       show({ kind: "ok", text: "✓ enregistré" }, true);
       onChanged();
+      return true;
     } catch (e) {
       // ne revenir en arrière que si aucun envoi plus récent n'a pris la place
       if (same(sent.current, next)) sent.current = confirmed.current;
       if (e instanceof ApiError && e.code === "locked") {
-        locked = true;
+        pending.current = false;
+        sent.current = confirmed.current;
+        setInputs(confirmed.current);
         show({ kind: "error", text: "Match commencé, prono non modifié" });
         onChanged();
-      } else {
-        show({ kind: "error", text: errorText(e) });
+        return false;
       }
-    } finally {
-      inFlight.current = false;
-    }
-    if (locked) {
-      pending.current = false;
-      sent.current = confirmed.current;
-      setInputs(confirmed.current);
-    } else if (pending.current) {
-      pending.current = false;
-      await commit();
-    } else {
-      resyncIfIdle();
+      show({ kind: "error", text: errorText(e) });
+      return true;
     }
   }
+
+  /** Envoie les valeurs courantes ; pendant un envoi, demande un rejeu et renvoie la chaîne en cours. */
+  function commit(): Promise<void> {
+    if (chain.current) {
+      pending.current = true;
+      return chain.current;
+    }
+    const run = (async () => {
+      try {
+        do {
+          pending.current = false;
+          if (!(await sendOnce())) break;
+        } while (pending.current);
+      } finally {
+        chain.current = null;
+      }
+      resyncIfIdle();
+    })();
+    chain.current = run;
+    return run;
+  }
+
+  /** Envoie ce qui reste à envoyer ; true si le serveur a le prono affiché. */
+  async function flush(): Promise<boolean> {
+    await commit();
+    const v = parse(values.current);
+    return v !== undefined && same(v, confirmed.current);
+  }
+
+  // dernière version de commit pour les écouteurs posés au montage
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+  useEffect(() => {
+    // saisie complète pas encore envoyée (clavier fermé sans quitter la case, page masquée…)
+    const flushOnLeave = () => {
+      const v = parse(values.current);
+      if (v !== undefined && !same(v, sent.current)) void commitRef.current();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushOnLeave();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", flushOnLeave);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", flushOnLeave);
+      clearTimeout(timer.current);
+      flushOnLeave(); // démontage : envoi sans attendre
+    };
+  }, []);
 
   function onFocusOut(e: FocusEvent) {
     const to = e.relatedTarget as Node | null;
@@ -172,12 +205,20 @@ export function MatchRow({
 
   async function toggleX2(on: boolean) {
     if (x2Busy.current) return;
-    if (!online || !navigator.onLine) {
-      show({ kind: "error", text: "Hors ligne : X2 non enregistré" });
-      return;
-    }
     x2Busy.current = true;
     try {
+      if (on) {
+        // le X2 exige un prono enregistré : on envoie d'abord la saisie en cours
+        if (parse(values.current) === undefined) {
+          show({ kind: "error", text: X2_ERRORS.no_prediction! });
+          return;
+        }
+        if (!(await flush())) return; // le message de l'envoi du prono reste affiché
+      }
+      if (!online || !navigator.onLine) {
+        show({ kind: "error", text: "Hors ligne : X2 non enregistré" });
+        return;
+      }
       await api(on ? "PUT" : "DELETE", `/sessions/${sessionId}/x2/${match.id}`);
       show(null);
       onChanged();
