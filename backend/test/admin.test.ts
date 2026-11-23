@@ -97,7 +97,7 @@ describe("admin", () => {
     const s = await newSession();
     const j = await api(`/join/${s.inviteCode}`);
     expect(j.status).toBe(200);
-    expect(await json(j)).toEqual({ name: "Les potes", competitionCode: "FL1", stake: "Un resto" });
+    expect(await json(j)).toEqual({ id: s.id, name: "Les potes", competitionCode: "FL1", stake: "Un resto" });
     expect((await api("/join/inconnu")).status).toBe(404);
     const u = await json(await post("/admin/users", { phone: "0655555555" }, admin));
     const tok = await loginPlayer("+33655555555", u.password);

@@ -33,11 +33,11 @@ export async function sessionStatus(db: D1Database, s: SessionRow): Promise<"upc
 
 export const joinRoutes = new Hono<AppEnv>();
 joinRoutes.get("/:code", async (c) => {
-  const row = await c.env.DB.prepare("SELECT name, competition_code, stake FROM sessions WHERE invite_code = ?")
+  const row = await c.env.DB.prepare("SELECT id, name, competition_code, stake FROM sessions WHERE invite_code = ?")
     .bind(c.req.param("code"))
-    .first<{ name: string; competition_code: string; stake: string }>();
+    .first<{ id: number; name: string; competition_code: string; stake: string }>();
   if (!row) throw new ApiError(404, "not_found", "Invitation inconnue");
-  return c.json({ name: row.name, competitionCode: row.competition_code, stake: row.stake });
+  return c.json({ id: row.id, name: row.name, competitionCode: row.competition_code, stake: row.stake });
 });
 
 async function loadSession(db: D1Database, rawId: string): Promise<SessionRow> {
