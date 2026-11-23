@@ -21,7 +21,8 @@ export function Volet({ data, onClose }: { data: VoletData | null; onClose: () =
     }
   };
   return (
-    <Sheet open={data !== null} onClose={onClose}>
+    // un mot de passe à usage unique ne doit pas disparaître sur un toucher involontaire du fond
+    <Sheet open={data !== null} onClose={onClose} dismissible={!data?.password}>
       {data && (
         <div class="volet">
           <h2>{data.password ? "Identifiants à transmettre" : "Parieur ajouté"}</h2>

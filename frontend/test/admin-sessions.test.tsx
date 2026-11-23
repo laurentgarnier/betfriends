@@ -218,3 +218,40 @@ it("ajout : une erreur s'affiche dans le volet resté ouvert", async () => {
   expect(err.closest('[role="dialog"]')).toBeTruthy();
   expect(screen.getByLabelText("Numéro de téléphone")).toBeTruthy();
 });
+
+it("le volet d'ajout place le curseur dans le numéro de téléphone", async () => {
+  members();
+  open("#/admin/sessions/5");
+  await screen.findByText("Zed");
+  fireEvent.click(screen.getByRole("button", { name: "+ Ajouter un parieur" }));
+  const input = await screen.findByLabelText("Numéro de téléphone");
+  await waitFor(() => expect(document.activeElement).toBe(input));
+});
+
+it("volet avec mot de passe : toucher le fond ne le ferme pas, seul « Fermer » le ferme", async () => {
+  members();
+  handlers["POST /admin/sessions/5/members"] = () => json(201, { userId: 8, phone: "+33699999999", created: true, password: "Abc123" });
+  open("#/admin/sessions/5");
+  await screen.findByText("Zed");
+  fireEvent.click(screen.getByRole("button", { name: "+ Ajouter un parieur" }));
+  fireEvent.input(await screen.findByLabelText("Numéro de téléphone"), { target: { value: "0699999999" } });
+  fireEvent.click(screen.getByRole("button", { name: "Ajouter" }));
+  const pw = await screen.findByText("Abc123");
+  fireEvent.click(pw.closest(".sheet-backdrop")!);
+  expect(screen.getByText("Abc123")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
+  await waitFor(() => expect(screen.queryByText("Abc123")).toBeNull());
+});
+
+it("volet sans mot de passe : toucher le fond le ferme", async () => {
+  members();
+  handlers["POST /admin/sessions/5/members"] = () => json(200, { userId: 8, phone: "+33699999999", created: false });
+  open("#/admin/sessions/5");
+  await screen.findByText("Zed");
+  fireEvent.click(screen.getByRole("button", { name: "+ Ajouter un parieur" }));
+  fireEvent.input(await screen.findByLabelText("Numéro de téléphone"), { target: { value: "0699999999" } });
+  fireEvent.click(screen.getByRole("button", { name: "Ajouter" }));
+  const msg = await screen.findByText(/Rejoins « Les potes »/);
+  fireEvent.click(msg.closest(".sheet-backdrop")!);
+  await waitFor(() => expect(screen.queryByText(/Rejoins « Les potes »/)).toBeNull());
+});

@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Sheet } from "../../components/Sheet";
 import { showToast } from "../../components/Toast";
 import { ApiError, api } from "../../lib/api";
@@ -26,6 +26,11 @@ export function SessionMembers({ id }: { id: number }) {
   const [error, setError] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  // volet d'ajout ouvert : le curseur va directement dans le numéro
+  useEffect(() => {
+    if (adding) phoneRef.current?.focus();
+  }, [adding]);
 
   const link = session ? inviteLink(session.inviteCode) : "";
   const message = (password?: string) =>
@@ -185,7 +190,7 @@ export function SessionMembers({ id }: { id: number }) {
           <h2>Ajouter un parieur</h2>
           <label>
             Numéro de téléphone
-            <input type="tel" value={phone} onInput={(ev) => { setPhone((ev.target as HTMLInputElement).value); setAddError(null); }} />
+            <input ref={phoneRef} type="tel" value={phone} onInput={(ev) => { setPhone((ev.target as HTMLInputElement).value); setAddError(null); }} />
           </label>
           {addError && <p class="form-error">{addError}</p>}
           <button type="submit" class="btn" disabled={busy || phone.trim() === ""}>
