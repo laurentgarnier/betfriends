@@ -2,16 +2,27 @@ import { useEffect } from "preact/hooks";
 import { ToastHost } from "./components/Toast";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { matchPath, navigate, useRoute } from "./lib/router";
+import { Layout } from "./components/Layout";
+import { SessionProvider } from "./lib/session";
 import { FirstLogin } from "./screens/FirstLogin";
 import { Join } from "./screens/Join";
 import { Login } from "./screens/Login";
+import { Profile } from "./screens/Profile";
 import { ResetRequest } from "./screens/ResetRequest";
+
+const TITLES: Record<string, string> = {
+  "/pronos": "Pronos",
+  "/ranking": "Classement",
+  "/stats": "Stats",
+  "/competition": "Ligue",
+  "/club": "Club",
+};
 
 function Placeholder({ title }: { title: string }) {
   return (
-    <main class="access">
+    <Layout>
       <h1>{title}</h1>
-    </main>
+    </Layout>
   );
 }
 
@@ -20,7 +31,7 @@ function Routes() {
   const { path } = useRoute();
   const join = matchPath("/join/:code", path);
   const isPublic = path === "/login" || path === "/reset" || join !== null;
-  const known = path === "/welcome" || path === "/pronos" || isPublic;
+  const known = path === "/welcome" || path === "/profile" || path in TITLES || isPublic;
 
   let redirect: string | null = null;
   if (!loading) {
@@ -44,13 +55,16 @@ function Routes() {
   if (path === "/reset") return <ResetRequest />;
   if (join) return <Join code={join.code!} />;
   if (path === "/welcome") return <FirstLogin />;
-  return <Placeholder title="Pronos" />;
+  if (path === "/profile") return <Profile />;
+  return <Placeholder title={TITLES[path] ?? "Pronos"} />;
 }
 
 export function App() {
   return (
     <AuthProvider>
-      <Routes />
+      <SessionProvider>
+        <Routes />
+      </SessionProvider>
       <ToastHost />
     </AuthProvider>
   );
