@@ -351,6 +351,18 @@ CREATE TABLE sync_log (
   ok INTEGER NOT NULL, detail TEXT
 );
 
+-- Migration 0006 : rappels par notification (Web Push), un abonnement par appareil.
+-- L'endpoint (URL d'envoi, secrète) identifie aussi l'appareil quand il demande le texte du rappel.
+CREATE TABLE push_subscriptions (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
+  endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL
+);
+-- Rappels déjà envoyés : (journée « FL1:2026:14 », appareil) → jamais deux fois le même rappel.
+CREATE TABLE push_deliveries (
+  reminder_key TEXT NOT NULL, subscription_id INTEGER NOT NULL, sent_at TEXT NOT NULL, status INTEGER,
+  PRIMARY KEY (reminder_key, subscription_id)
+);
+
 -- Migration 0002 : matchs non terminés à la clôture manuelle d'une session ; ils ne comptent plus jamais pour elle (§6.2, point 7)
 CREATE TABLE session_excluded_matches (
   session_id INTEGER NOT NULL REFERENCES sessions(id),
@@ -489,6 +501,9 @@ Base : `https://betfriends-api.<compte>.workers.dev`. JSON en entrée et en sort
 | `DELETE /admin/teams/unmatched` | admin | Efface du `sync_log` les alertes « match non trouvé » / « club inconnu » (pastille clubs). |
 | `GET /admin/sync-log?limit=` · `DELETE /admin/sync-log` | admin | Journal des synchros (50 par défaut, 200 max) ; DELETE le vide entièrement. |
 | `POST /admin/sync/{job}` | admin | Lance une synchro à la main. |
+| `GET /push/config` | public | `{ publicKey }` VAPID (null si rappels non configurés). |
+| `POST /push/subscriptions` · `DELETE /push/subscriptions` | connecté | Abonne / désabonne cet appareil `{ endpoint, keys: { p256dh, auth } }` (un endpoint déjà connu est rattaché au joueur courant). |
+| `POST /push/message` | endpoint | `{ endpoint }` → `{ title, body, path, tag }` : texte du rappel pour le propriétaire de l'appareil (404 si inconnu). |
 | `GET /admin/export/{table}.csv` | admin | Export CSV. |
 | `POST /admin/bootstrap` | public, à usage unique | Crée le premier admin si aucun utilisateur n'existe ; exige l'en-tête `X-Bootstrap-Secret` = secret `BOOTSTRAP_SECRET`. |
 
@@ -543,7 +558,7 @@ sequenceDiagram
 | `*/5 * * * *` | **Direct** : s'il existe un match non terminé, d'une compétition utilisée par une session non clôturée et dont le score n'a pas été corrigé par l'admin, avec `kickoff_utc ∈ [now − 2 h 30, now + 5 min]`, appel SportAPI `fixtures/date/{jour}` (et la veille si minuit est franchi), mise à jour scores/statuts, recalcul des points des matchs modifiés. Sinon : aucune requête externe. |
 | `0 4 * * *` | **Référentiel** : pour chaque compétition active, football-data `matches` (saison entière) + `standings` ; contrôle des scores finaux (écart → `sync_log` + alerte dans l'admin) ; détection reports/horaires. |
 | `30 4 * * *` | **Cotes** : The Odds API pour chaque compétition active ; puis cotes maison pour les matchs des 48 h sans cote API. |
-| `0 * * * *` | **Classement + cotes avant créneau** : classement football-data des compétitions ayant eu un match terminé dans l'heure ; cotes API si un match commence dans l'heure suivante et que les dernières cotes ont plus de 6 h. |
+| `0 * * * *` | **Classement + cotes avant créneau** : classement football-data des compétitions ayant eu un match terminé dans l'heure ; cotes API si un match commence dans l'heure suivante et que les dernières cotes ont plus de 6 h. **Rappels** (à partir de 12 h, heure de Paris) : journées pas commencées dont le 1er match est le lendemain (date de Paris) → un signal Web Push à chaque appareil des joueurs à qui il manque des pronos, pas encore prévenu pour cette journée ; 30 envois au plus par exécution (limite de 50 sous-requêtes), le reste part les heures suivantes jusqu'à minuit. 404/410 → abonnement supprimé. Journal `rappels` dans `sync_log` quand quelque chose est parti. |
 
 ```mermaid
 sequenceDiagram
@@ -575,6 +590,13 @@ sequenceDiagram
   - classements et stats calculés en SQL à la lecture.
   - À mesurer dès les premiers tests (`wrangler tail` affiche le CPU consommé). Le forfait Workers payant (5 $/mois) n'est **pas** une solution prévue.
 - Correspondance de noms d'équipes : normalisation (minuscules, sans accents, suppression de `fc`, `sc`, `ac`, `as`, `olympique`, `stade`, `racing`, ponctuation) puis égalité ou inclusion ; non trouvée → `sync_log` + écran admin.
+
+## 8bis. Rappels par notification (Web Push)
+
+- **Envoi sans contenu** (RFC 8030 + VAPID RFC 8292) : `POST <endpoint>` avec `TTL: 43200`, `Content-Length: 0` et `Authorization: vapid t=<JWT ES256>, k=<clé publique>`. Rien n'est chiffré : une seule signature WebCrypto par service d'envoi (Google, Apple, Mozilla) et par exécution, ce qui tient dans les 10 ms de CPU gratuits (chiffrer un message par appareil, RFC 8291, ne tiendrait pas).
+- **Texte du rappel** : le service worker réveillé (`public/push-sw.js`, chargé par `importScripts` dans le service worker Workbox) appelle `POST /push/message { endpoint }` ; l'adresse de l'API lui est transmise par le cache `bf-config` écrit par l'appli. Il affiche **toujours** une notification (texte générique si l'API est injoignable), sans quoi iOS retire l'autorisation. Le clic ouvre `#/pronos?matchday=N`.
+- **Clés VAPID** : secrets `VAPID_PUBLIC_KEY` (point P-256 non compressé, base64url) et `VAPID_PRIVATE_KEY` (scalaire `d`, base64url), générés par `npm run vapid`. Sans eux, `GET /push/config` renvoie `publicKey: null` et la tâche n'envoie rien. `sub` du JWT : `<ALLOWED_ORIGIN>/betfriends/`.
+- **Abonnement** : l'appli demande l'autorisation (geste du joueur), `pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })`, puis `POST /push/subscriptions` ; à chaque démarrage connecté, l'abonnement existant est renvoyé (rattachement au joueur courant).
 
 ## 9. Sécurité
 
@@ -611,6 +633,7 @@ npx wrangler secret put FOOTBALL_DATA_TOKEN
 npx wrangler secret put SPORTAPI_KEY
 npx wrangler secret put ODDS_API_KEY
 npx wrangler secret put BOOTSTRAP_SECRET
+npm run vapid                              # clés des rappels : suivre les 2 « wrangler secret put » affichés
 npx wrangler deploy
 ```
 `wrangler.toml` (extrait) :
@@ -647,7 +670,7 @@ Puis, depuis l'admin : créer une session Ligue 1 (déclenche la première synch
 
 | Service | Limite | Usage estimé |
 |---|---|---|
-| Workers | 100 000 requêtes/jour, 10 ms CPU/exécution | ~30 joueurs × appels `/live` toutes les 60 s pendant le direct : quelques milliers/jour |
+| Workers | 100 000 requêtes/jour, 10 ms CPU/exécution, 50 sous-requêtes/exécution (→ rappels envoyés sans contenu, 30 par exécution) | ~30 joueurs × appels `/live` toutes les 60 s pendant le direct : quelques milliers/jour |
 | D1 | 5 M lignes lues/jour, 100 000 écrites/jour, 5 Go | Très faible |
 | Cron Triggers | 5 par compte (offre gratuite) | 4 utilisés |
 | football-data.org | 10 req/min | < 20/jour |

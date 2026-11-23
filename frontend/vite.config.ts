@@ -28,6 +28,8 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ["**/*.{js,css,html,svg,png,ico,webmanifest}"],
+          // réception des rappels (notifications) : voir public/push-sw.js
+          importScripts: ["push-sw.js"],
           // Seuls les GET de l'API (hors /admin) sont mis en cache ; les autres méthodes ne le sont jamais.
           runtimeCaching: apiOrigin
             ? [

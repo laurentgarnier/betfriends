@@ -153,6 +153,13 @@ Accessible à tout parieur connecté, indépendamment des pronostics, pour chaqu
 - ✅ Le classement est recalculé dès qu'un résultat de match est connu ; un classement provisoire est affiché pendant les matchs (§4.1).
 - ✅ Chaque session a ses propres classements ; un parieur dans plusieurs sessions a un rang dans chacune.
 
+## 8ter. Rappels
+
+- ✅ Un parieur peut recevoir une **notification de rappel la veille du 1er match d'une journée, à 12 h** (heure de Paris), **seulement s'il lui manque au moins un prono** sur cette journée (« La journée 14 commence demain à 20h45 : il te manque 5 pronos. »). Toucher la notification ouvre l'écran Pronos sur la journée.
+- ✅ Le parieur active ou coupe les rappels lui-même (Profil → Rappels) ; ils sont aussi proposés une fois à la première ouverture de l'appli installée. Le navigateur demande son accord : on ne peut pas les activer à sa place.
+- ✅ Sur iPhone, les rappels ne fonctionnent que dans l'appli installée sur l'écran d'accueil (iOS 16.4 ou plus récent).
+- ✅ Une journée commune à plusieurs sessions ne donne qu'un seul rappel.
+
 ## 8bis. Statistiques personnelles
 
 - ✅ Chaque parieur dispose de **ses propres statistiques**.

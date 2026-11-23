@@ -6,7 +6,8 @@
     "dev": "wrangler dev",
     "test": "vitest run",
     "deploy": "wrangler deploy",
-    "db:migrate": "wrangler d1 migrations apply betfriends --remote"
+    "db:migrate": "wrangler d1 migrations apply betfriends --remote",
+    "vapid": "node scripts/vapid.mjs"
   },
   "dependencies": {
     "hono": "^4.13.20"

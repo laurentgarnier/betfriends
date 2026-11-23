@@ -5,6 +5,9 @@ export type Env = {
   SPORTAPI_KEY: string;
   ODDS_API_KEY: string;
   BOOTSTRAP_SECRET: string;
+  /** Clés VAPID des notifications (base64url) ; absentes = rappels désactivés. */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
 };
 
 export type AuthUser = {

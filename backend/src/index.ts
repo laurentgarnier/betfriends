@@ -9,6 +9,7 @@ import { competitionRoutes, teamRoutes } from "./routes/competitions";
 import { liveRoutes } from "./routes/live";
 import { meRoutes } from "./routes/me";
 import { predictionRoutes } from "./routes/predictions";
+import { pushRoutes } from "./routes/push";
 import { runCron } from "./sync/scheduler";
 import { joinRoutes, sessionRoutes } from "./routes/sessions";
 
@@ -45,6 +46,7 @@ app.route("/predictions", predictionRoutes);
 app.route("/live", liveRoutes);
 app.route("/competitions", competitionRoutes);
 app.route("/teams", teamRoutes);
+app.route("/push", pushRoutes);
 
 export default {
   fetch: app.fetch,

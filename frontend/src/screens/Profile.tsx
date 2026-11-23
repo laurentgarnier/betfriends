@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { Crest } from "../components/Crest";
 import { InstallGuide } from "../components/InstallGuide";
+import { ReminderSetting } from "../components/Reminders";
 import { Layout } from "../components/Layout";
 import { Sheet } from "../components/Sheet";
 import { showToast } from "../components/Toast";
@@ -222,6 +223,7 @@ export function Profile() {
             </ul>
           </section>
         )}
+        <ReminderSetting />
         <InstallEntry />
         <button
           type="button"

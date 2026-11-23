@@ -1,6 +1,7 @@
 import type { Env } from "../env";
 import { closeSession } from "../services/points";
 import { syncMatches, syncStandings, type Fetch } from "./footballData";
+import { runReminders } from "../push/reminders";
 import { logSync } from "./log";
 import { syncOdds } from "./odds";
 import { syncLive } from "./sportApi";
@@ -109,6 +110,15 @@ async function hourly(env: Env, now: Date, f?: Fetch): Promise<void> {
       .bind(c.code, c.season, nowIso, soon, stale)
       .first();
     if (upcoming) await syncOdds(env, c.code, now, f);
+  }
+  // rappels de la veille (à partir de 12 h, heure de Paris) ; un échec n'empêche pas la synchro ci-dessus
+  try {
+    const r = await runReminders(env, now, f);
+    if (r.sent + r.gone + r.failed > 0) {
+      await logSync(db, "rappels", r.failed === 0, `${r.sent} envoyé(s), ${r.gone} expiré(s), ${r.failed} échec(s)`);
+    }
+  } catch (e) {
+    await logSync(db, "rappels", false, errorDetail(e));
   }
 }
 

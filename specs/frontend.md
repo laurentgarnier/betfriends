@@ -179,7 +179,13 @@ Deux sous-onglets : **Journées** et **Classement**.
 - **Mon compte** : pseudo, mot de passe (modifiables).
 - **Mes clubs suivis** : un par compétition.
 - **Mes sessions** : nom, compétition, période, mon rang ; toucher → sélectionne la session.
+- **Rappels** : interrupteur « Me rappeler la veille de chaque journée » (« À 12 h, seulement s'il me manque des pronos. ») ; à l'activation, le navigateur demande l'autorisation. Sinon une explication : iPhone hors appli installée (« installe-la d'abord »), notifications bloquées (chemin des réglages), navigateur sans notifications.
+- **Appli** : « Installer l'appli sur ce téléphone » (masquée une fois installée).
 - Bouton « Se déconnecter ».
+
+Dans l'appli installée, à la première ouverture : carte « 🔔 Un rappel la veille de chaque journée ? » (« Oui, me rappeler » / « Non merci »), une seule fois.
+
+Notification : titre « BetFriends », texte « La journée 14 commence demain à 20h45 : il te manque 5 pronos. » ; toucher → écran Pronos sur la journée 14.
 
 ### 5.7 Admin
 ✅ Maquettes validées. En-tête **gris foncé** (au lieu du vert) pour signaler qu'on est dans l'administration.

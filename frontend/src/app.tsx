@@ -15,6 +15,7 @@ import { Ranking } from "./screens/Ranking";
 import { ResetRequest } from "./screens/ResetRequest";
 import { Stats } from "./screens/Stats";
 import { Install } from "./screens/Install";
+import { PushSync, ReminderOffer } from "./components/Reminders";
 import { MatchFix } from "./screens/admin/MatchFix";
 import { SyncLog } from "./screens/admin/SyncLog";
 import { TeamMapping } from "./screens/admin/TeamMapping";
@@ -106,7 +107,14 @@ function InstallGate() {
   const { me } = useAuth();
   const { path } = useRoute();
   if (!me || me.mustChangePassword || !me.pseudo || path.startsWith("/admin") || path === "/welcome") return null;
-  return <Install />;
+  // l'aide à l'installation hors appli installée, la proposition de rappels dans l'appli installée
+  return (
+    <>
+      <Install />
+      <ReminderOffer />
+      <PushSync />
+    </>
+  );
 }
 
 export function App() {
