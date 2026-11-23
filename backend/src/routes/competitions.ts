@@ -131,17 +131,31 @@ competitionRoutes.get("/:code/standings", async (c) => {
     .all<{ id: number; name: string; short_name: string | null; crest_url: string | null }>();
   for (const t of teamRows.results) teams.set(t.id, { id: t.id, name: t.name, shortName: t.short_name, crest: t.crest_url });
 
-  const finished = await db
-    .prepare(`${MATCH_SELECT} WHERE m.competition_code = ? AND m.season = ? AND m.status = 'FINISHED' ORDER BY m.kickoff_utc, m.id`)
+  // forme calculée en SQL : 5 derniers FINISHED par équipe (rang 1 = le plus récent)
+  const formRows = await db
+    .prepare(
+      `WITH sides AS (
+         SELECT home_team_id AS team_id, kickoff_utc, id,
+                CASE WHEN COALESCE(home_score,0) > COALESCE(away_score,0) THEN 'V'
+                     WHEN COALESCE(home_score,0) < COALESCE(away_score,0) THEN 'D' ELSE 'N' END AS r
+           FROM matches WHERE competition_code = ?1 AND season = ?2 AND status = 'FINISHED'
+         UNION ALL
+         SELECT away_team_id, kickoff_utc, id,
+                CASE WHEN COALESCE(away_score,0) > COALESCE(home_score,0) THEN 'V'
+                     WHEN COALESCE(away_score,0) < COALESCE(home_score,0) THEN 'D' ELSE 'N' END
+           FROM matches WHERE competition_code = ?1 AND season = ?2 AND status = 'FINISHED'
+       ), ranked AS (
+         SELECT team_id, r, ROW_NUMBER() OVER (PARTITION BY team_id ORDER BY kickoff_utc DESC, id DESC) AS rn FROM sides
+       )
+       SELECT team_id, r FROM ranked WHERE rn <= 5 ORDER BY team_id, rn DESC`,
+    )
     .bind(code, comp.season)
-    .all<MatchRow>();
+    .all<{ team_id: number; r: Form }>();
   const forms = new Map<number, Form[]>();
-  for (const m of finished.results) {
-    for (const id of [m.h_id, m.a_id]) {
-      let list = forms.get(id);
-      if (!list) forms.set(id, (list = []));
-      list.push(resultFor(id, m));
-    }
+  for (const f of formRows.results) {
+    let list = forms.get(f.team_id);
+    if (!list) forms.set(f.team_id, (list = []));
+    list.push(f.r);
   }
 
   return c.json({
