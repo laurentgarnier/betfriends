@@ -1,0 +1,15 @@
+[
+  {
+    "id": "evt_psg_om",
+    "sport_key": "soccer_france_ligue_one",
+    "commence_time": "2026-12-06T20:00:00Z",
+    "home_team": "Paris Saint Germain",
+    "away_team": "Marseille",
+    "bookmakers": [
+      { "key": "bookA", "title": "Book A", "markets": [{ "key": "h2h", "outcomes": [
+        { "name": "Paris Saint Germain", "price": 2.0 }, { "name": "Marseille", "price": 3.5 }, { "name": "Draw", "price": 3.0 } ] }] },
+      { "key": "bookB", "title": "Book B", "markets": [{ "key": "h2h", "outcomes": [
+        { "name": "Paris Saint Germain", "price": 2.2 }, { "name": "Marseille", "price": 3.7 }, { "name": "Draw", "price": 3.3 } ] }] }
+    ]
+  }
+]

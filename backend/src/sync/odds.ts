@@ -1,0 +1,229 @@
+import { LEAGUES } from "../domain/competitions";
+import { homeOdds, type TeamForm } from "../domain/homeOdds";
+import { findTeam } from "../domain/teamNames";
+import type { Env } from "../env";
+import type { Fetch } from "./footballData";
+import { logSync } from "./log";
+
+const BASE_URL = "https://api.the-odds-api.com/v4";
+const KICKOFF_TOLERANCE_MS = 12 * 3600000;
+const FALLBACK_HORIZON_MS = 48 * 3600000;
+
+type OddsOutcome = { name: string; price: number };
+type OddsEvent = {
+  id?: string;
+  commence_time: string;
+  home_team: string;
+  away_team: string;
+  bookmakers?: { key?: string; markets?: { key: string; outcomes?: OddsOutcome[] }[] }[];
+};
+type Candidate = { id: number; name: string; names: string[]; odds_name: string | null };
+type MatchRow = { id: number; kickoff_utc: string; home_team_id: number; away_team_id: number; admin_locked: number };
+
+const errorDetail = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const round2 = (x: number) => Math.round(x * 100) / 100;
+
+async function fetchEvents(key: string, sportKey: string, f: Fetch): Promise<OddsEvent[]> {
+  const url = `${BASE_URL}/sports/${encodeURIComponent(sportKey)}/odds?apiKey=${encodeURIComponent(key)}&regions=eu&markets=h2h&oddsFormat=decimal`;
+  const res = await f(url, {});
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new Error(`The Odds API ${sportKey} : HTTP ${res.status} ${res.statusText}`.trim());
+  }
+  const body = await res.json();
+  if (!Array.isArray(body)) throw new Error(`The Odds API ${sportKey} : réponse invalide`);
+  return body as OddsEvent[];
+}
+
+/** Moyenne des cotes h2h de tous les bookmakers complets (3 issues), arrondie à 2 décimales. */
+function averageOdds(ev: OddsEvent): { home: number; draw: number; away: number } | null {
+  let n = 0;
+  const sum = { home: 0, draw: 0, away: 0 };
+  for (const b of ev.bookmakers ?? []) {
+    const outcomes = b.markets?.find((m) => m.key === "h2h")?.outcomes ?? [];
+    const price = (name: string) => outcomes.find((o) => o.name === name)?.price;
+    const h = price(ev.home_team), d = price("Draw"), a = price(ev.away_team);
+    if (![h, d, a].every((p) => typeof p === "number" && Number.isFinite(p) && p > 0)) continue;
+    sum.home += h!;
+    sum.draw += d!;
+    sum.away += a!;
+    n++;
+  }
+  return n === 0 ? null : { home: round2(sum.home / n), draw: round2(sum.draw / n), away: round2(sum.away / n) };
+}
+
+/**
+ * Cotes : importe les cotes moyennes The Odds API (avant le coup d'envoi), puis calcule des cotes maison
+ * pour les matchs des 48 h sans aucune cote. Ne lève jamais (erreurs dans sync_log, job "odds:<code>").
+ */
+export async function syncOdds(env: Env, code: string, now: Date, f: Fetch = (input, init) => fetch(input, init)): Promise<{ updated: number; fallback: number }> {
+  const db = env.DB;
+  const job = `odds:${code}`;
+  let updated = 0;
+  let fallback = 0;
+  try {
+    const comp = await db
+      .prepare("SELECT season, standings_json FROM competitions WHERE code = ? ORDER BY season DESC LIMIT 1")
+      .bind(code)
+      .first<{ season: number; standings_json: string | null }>();
+    if (!comp) {
+      await logSync(db, job, false, "compétition inconnue");
+      return { updated, fallback };
+    }
+    const sportKey = LEAGUES[code]?.oddsSportKey;
+    try {
+      if (!sportKey) throw new Error(`pas de clé de sport The Odds API pour ${code}`);
+      updated = await applyEvents(db, job, code, comp.season, await fetchEvents(env.ODDS_API_KEY, sportKey, f), now);
+    } catch (e) {
+      await logSync(db, job, false, errorDetail(e));
+    }
+    fallback = await applyFallback(db, code, comp.season, comp.standings_json, now);
+  } catch (e) {
+    await logSync(db, job, false, errorDetail(e));
+  }
+  return { updated, fallback };
+}
+
+async function applyEvents(db: D1Database, job: string, code: string, season: number, events: OddsEvent[], now: Date): Promise<number> {
+  const teams = (
+    await db
+      .prepare(
+        `SELECT id, name, short_name, tla, odds_name FROM teams
+          WHERE id IN (SELECT home_team_id FROM matches WHERE competition_code = ?1 AND season = ?2
+                       UNION SELECT away_team_id FROM matches WHERE competition_code = ?1 AND season = ?2)`,
+      )
+      .bind(code, season)
+      .all<{ id: number; name: string; short_name: string | null; tla: string | null; odds_name: string | null }>()
+  ).results;
+  const pool: Candidate[] = teams.map((t) => ({
+    id: t.id,
+    name: t.name,
+    odds_name: t.odds_name,
+    names: [t.odds_name, t.name, t.short_name, t.tla].filter((n): n is string => !!n),
+  }));
+  const matches = (
+    await db
+      .prepare("SELECT id, kickoff_utc, home_team_id, away_team_id, admin_locked FROM matches WHERE competition_code = ? AND season = ?")
+      .bind(code, season)
+      .all<MatchRow>()
+  ).results;
+
+  const t = now.toISOString();
+  const stmts: D1PreparedStatement[] = [];
+  const named = new Set<number>();
+  let updated = 0;
+
+  for (const ev of events) {
+    if (typeof ev?.home_team !== "string" || typeof ev?.away_team !== "string") continue;
+    const commence = Date.parse(ev.commence_time);
+    const home = findTeam(ev.home_team, pool);
+    const away = findTeam(ev.away_team, pool);
+    const found =
+      home && away && !Number.isNaN(commence)
+        ? matches.filter(
+            (m) =>
+              m.home_team_id === home.id && m.away_team_id === away.id && Math.abs(Date.parse(m.kickoff_utc) - commence) <= KICKOFF_TOLERANCE_MS,
+          )
+        : [];
+    const label = `${ev.home_team} - ${ev.away_team}`;
+    if (found.length === 0) {
+      await logSync(db, job, false, `club inconnu: ${label}`);
+      continue;
+    }
+    if (found.length > 1) {
+      await logSync(db, job, false, `ambigu: ${label} (${found.length} matchs)`);
+      continue;
+    }
+    const m = found[0];
+
+    // mémorise le nom The Odds API des clubs, sans écraser une valeur existante (correction admin possible)
+    for (const [c, name] of [[home!, ev.home_team], [away!, ev.away_team]] as const) {
+      if (c.odds_name === null && !named.has(c.id)) {
+        named.add(c.id);
+        stmts.push(db.prepare("UPDATE teams SET odds_name = ? WHERE id = ? AND odds_name IS NULL").bind(name, c.id));
+      }
+    }
+
+    const avg = averageOdds(ev);
+    if (!avg || m.admin_locked !== 0 || Date.parse(m.kickoff_utc) <= now.getTime()) continue;
+    stmts.push(
+      db
+        .prepare(
+          `UPDATE matches SET odds_home = ?, odds_draw = ?, odds_away = ?, odds_source = 'api', odds_updated_at = ?
+            WHERE id = ? AND admin_locked = 0`,
+        )
+        .bind(avg.home, avg.draw, avg.away, t, m.id),
+    );
+    updated++;
+  }
+  if (stmts.length > 0) await db.batch(stmts);
+  return updated;
+}
+
+type FormRow = { team_id: number; pts: number };
+
+async function applyFallback(db: D1Database, code: string, season: number, standingsJson: string | null, now: Date): Promise<number> {
+  const from = now.getTime();
+  const to = from + FALLBACK_HORIZON_MS;
+  const rows = (
+    await db
+      .prepare(
+        `SELECT id, kickoff_utc, home_team_id, away_team_id FROM matches
+          WHERE competition_code = ? AND season = ? AND odds_home IS NULL AND admin_locked = 0
+            AND kickoff_utc >= ? AND kickoff_utc <= ?`,
+      )
+      .bind(code, season, new Date(from - 60000).toISOString(), new Date(to + 60000).toISOString())
+      .all<{ id: number; kickoff_utc: string; home_team_id: number; away_team_id: number }>()
+  ).results.filter((m) => {
+    const k = Date.parse(m.kickoff_utc);
+    return k > from && k <= to;
+  });
+  if (rows.length === 0) return 0;
+
+  const standings = new Map<number, { playedGames: number; points: number }>();
+  try {
+    for (const s of JSON.parse(standingsJson ?? "[]") as { teamId: number; playedGames: number; points: number }[]) {
+      standings.set(s.teamId, { playedGames: s.playedGames, points: s.points });
+    }
+  } catch {
+    // classement illisible : cotes par défaut
+  }
+
+  // 5 derniers matchs terminés de chaque club (points : 3 victoire, 1 nul), calculés en SQL
+  const last5 = new Map<number, { pts: number; games: number }>();
+  const ids = [...new Set(rows.flatMap((m) => [m.home_team_id, m.away_team_id]))];
+  for (const id of ids) {
+    const r = await db
+      .prepare(
+        `SELECT COALESCE(SUM(pts), 0) AS pts, COUNT(*) AS games FROM (
+           SELECT CASE WHEN home_score = away_score THEN 1
+                       WHEN (home_team_id = ?1) = (home_score > away_score) THEN 3 ELSE 0 END AS pts
+             FROM matches
+            WHERE competition_code = ?2 AND season = ?3 AND status = 'FINISHED'
+              AND home_score IS NOT NULL AND away_score IS NOT NULL
+              AND (home_team_id = ?1 OR away_team_id = ?1)
+            ORDER BY kickoff_utc DESC LIMIT 5)`,
+      )
+      .bind(id, code, season)
+      .first<{ pts: number; games: number }>();
+    last5.set(id, { pts: r?.pts ?? 0, games: r?.games ?? 0 });
+  }
+  const form = (id: number): TeamForm => {
+    const s = standings.get(id);
+    const l = last5.get(id)!;
+    return { playedGames: s?.playedGames ?? 0, points: s?.points ?? 0, last5Points: l.pts, last5Games: l.games };
+  };
+
+  const t = now.toISOString();
+  const stmts = rows.map((m) => {
+    const o = homeOdds(form(m.home_team_id), form(m.away_team_id));
+    return db
+      .prepare(
+        `UPDATE matches SET odds_home = ?, odds_draw = ?, odds_away = ?, odds_source = 'maison', odds_updated_at = ?
+          WHERE id = ? AND admin_locked = 0 AND odds_home IS NULL`,
+      )
+      .bind(o.home, o.draw, o.away, t, m.id);
+  });
+  await db.batch(stmts);
+  return rows.length;
+}
