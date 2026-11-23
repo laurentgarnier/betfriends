@@ -76,7 +76,7 @@ const view = (matches: MatchdayMatch[], over: Partial<MatchdayView> = {}): Match
 const json = (status: number, body: unknown) =>
   new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-type Handler = (body: unknown) => Response;
+type Handler = (body: unknown) => Response | Promise<Response>;
 let handlers: Record<string, Handler>;
 let fetchMock: ReturnType<typeof vi.fn>;
 const calls = (key: string) =>
@@ -135,9 +135,9 @@ it("enregistre le prono quand les deux scores sont saisis", async () => {
   const home = await screen.findByLabelText("Score Lens");
   const away = screen.getByLabelText("Score Lyon");
   fireEvent.input(home, { target: { value: "2" } });
-  fireEvent.blur(home);
+  fireEvent.focusOut(home, { relatedTarget: away });
   fireEvent.input(away, { target: { value: "1" } });
-  fireEvent.blur(away);
+  fireEvent.focusOut(away);
   await screen.findByText("✓ enregistré");
   expect(sent).toEqual({ home: 2, away: 1 });
   expect(calls("PUT /predictions/10").length).toBe(1);
@@ -147,7 +147,7 @@ it("n'envoie rien avec un seul score", async () => {
   open();
   const home = await screen.findByLabelText("Score Lens");
   fireEvent.input(home, { target: { value: "2" } });
-  fireEvent.blur(home);
+  fireEvent.focusOut(home);
   await new Promise((r) => setTimeout(r, 20));
   expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit).method !== "GET")).toBe(false);
 });
@@ -171,9 +171,9 @@ it("supprime le prono quand les deux scores sont vidés", async () => {
   expect(home.value).toBe("2");
   const away = screen.getByLabelText("Score Lyon");
   fireEvent.input(home, { target: { value: "" } });
-  fireEvent.blur(home);
+  fireEvent.focusOut(home, { relatedTarget: away });
   fireEvent.input(away, { target: { value: "" } });
-  fireEvent.blur(away);
+  fireEvent.focusOut(away);
   await waitFor(() => expect(calls("DELETE /predictions/10").length).toBe(1));
 });
 
@@ -185,7 +185,7 @@ it("affiche le verrouillage quand l'API répond 409 locked", async () => {
   expect(calls("GET /sessions/1/matchdays/14").length).toBe(1);
   fireEvent.input(home, { target: { value: "2" } });
   fireEvent.input(away, { target: { value: "1" } });
-  fireEvent.blur(away);
+  fireEvent.focusOut(away);
   await screen.findByText("Match commencé, prono non modifié");
   expect(screen.queryByText("✓ enregistré")).toBeNull();
   await waitFor(() => expect(calls("GET /sessions/1/matchdays/14").length).toBe(2));
@@ -199,7 +199,7 @@ it("hors ligne : rien n'est envoyé", async () => {
   fireEvent(window, new Event("offline"));
   fireEvent.input(home, { target: { value: "2" } });
   fireEvent.input(away, { target: { value: "1" } });
-  fireEvent.blur(away);
+  fireEvent.focusOut(away);
   await screen.findByText("Hors ligne : prono non enregistré");
   expect(calls("PUT /predictions/10").length).toBe(0);
 });
@@ -268,4 +268,148 @@ it("navigation entre journées via ‹ › et ?matchday=", async () => {
   fireEvent(window, new HashChangeEvent("hashchange"));
   await screen.findByText("Journée 20 · 1/1 pronos");
   expect((screen.getByRole("button", { name: "Journée suivante" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+// --- F9 : envoi à la sortie de la ligne, sérialisé, sans écraser la saisie ---
+
+function deferred() {
+  let resolve!: (r: Response) => void;
+  const promise = new Promise<Response>((r) => (resolve = r));
+  return { promise, resolve };
+}
+const tick = () => new Promise((r) => setTimeout(r, 20));
+/** Journée dont le prono de M10 suit l'état « serveur ». */
+function serverState(initial: { home: number; away: number }) {
+  const state = { pred: initial };
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([{ ...M10, myPrediction: state.pred }, M11]));
+  return state;
+}
+const putBodies = () => calls("PUT /predictions/10").map(([, init]) => JSON.parse((init as RequestInit).body as string));
+/** PUT /predictions/10 retenu jusqu'à ce que le test le libère ; le succès met à jour l'état serveur. */
+function gatedPut(server: { pred: { home: number; away: number } }) {
+  const gates: ReturnType<typeof deferred>[] = [];
+  handlers["PUT /predictions/10"] = (b) => {
+    const g = deferred();
+    gates.push(g);
+    return g.promise.then((r) => {
+      if (r.ok) server.pred = b as { home: number; away: number };
+      return r;
+    });
+  };
+  return gates;
+}
+
+it("2-1 → 3-2 : passer de domicile à extérieur n'envoie rien, la sortie de ligne envoie 3-2", async () => {
+  const gates = gatedPut(serverState({ home: 2, away: 1 }));
+  open();
+  const home = (await screen.findByLabelText("Score Lens")) as HTMLInputElement;
+  const away = screen.getByLabelText("Score Lyon") as HTMLInputElement;
+  fireEvent.input(home, { target: { value: "3" } });
+  fireEvent.focusOut(home, { relatedTarget: away }); // tabulation domicile → extérieur
+  await tick();
+  expect(calls("PUT /predictions/10").length).toBe(0);
+  fireEvent.input(away, { target: { value: "2" } });
+  fireEvent.focusOut(away); // sortie de la ligne
+  await waitFor(() => expect(gates.length).toBe(1));
+  gates[0]!.resolve(json(200, { matchId: 10, home: 3, away: 2 }));
+  await waitFor(() => expect(calls("GET /sessions/1/matchdays/14").length).toBe(2));
+  await tick();
+  expect(putBodies()).toEqual([{ home: 3, away: 2 }]);
+  expect(home.value).toBe("3");
+  expect(away.value).toBe("2");
+});
+
+it("une saisie pendant l'envoi n'est pas écrasée par le rechargement", async () => {
+  const gates = gatedPut(serverState({ home: 2, away: 1 }));
+  open();
+  const home = (await screen.findByLabelText("Score Lens")) as HTMLInputElement;
+  const away = screen.getByLabelText("Score Lyon") as HTMLInputElement;
+  fireEvent.input(home, { target: { value: "3" } });
+  fireEvent.input(away, { target: { value: "2" } });
+  fireEvent.focusOut(away);
+  await waitFor(() => expect(gates.length).toBe(1));
+  fireEvent.input(home, { target: { value: "4" } }); // modification non envoyée
+  gates[0]!.resolve(json(200, { matchId: 10, home: 3, away: 2 }));
+  await waitFor(() => expect(calls("GET /sessions/1/matchdays/14").length).toBe(2));
+  await tick();
+  expect(home.value).toBe("4");
+  expect(away.value).toBe("2");
+  fireEvent.focusOut(home);
+  await waitFor(() => expect(gates.length).toBe(2));
+  gates[1]!.resolve(json(200, { matchId: 10, home: 4, away: 2 }));
+  await waitFor(() => expect(calls("GET /sessions/1/matchdays/14").length).toBe(3));
+  await tick();
+  expect(putBodies()).toEqual([
+    { home: 3, away: 2 },
+    { home: 4, away: 2 },
+  ]);
+  expect(home.value).toBe("4");
+});
+
+it("prono existant : tabulation sans quitter la ligne n'envoie rien", async () => {
+  serverState({ home: 2, away: 1 });
+  handlers["PUT /predictions/10"] = (b) => json(200, { matchId: 10, ...(b as object) });
+  open();
+  const home = await screen.findByLabelText("Score Lens");
+  const away = screen.getByLabelText("Score Lyon");
+  fireEvent.input(home, { target: { value: "3" } });
+  fireEvent.focusOut(home, { relatedTarget: away });
+  fireEvent.focusOut(away, { relatedTarget: home });
+  await tick();
+  expect(calls("PUT /predictions/10").length).toBe(0);
+  fireEvent.focusOut(home, { relatedTarget: null });
+  await waitFor(() => expect(putBodies()).toEqual([{ home: 3, away: 1 }]));
+});
+
+it("envois sérialisés : l'échec du premier ne fait pas revenir en arrière le dernier", async () => {
+  const gates = gatedPut(serverState({ home: 2, away: 1 }));
+  open();
+  const home = (await screen.findByLabelText("Score Lens")) as HTMLInputElement;
+  const away = screen.getByLabelText("Score Lyon") as HTMLInputElement;
+  fireEvent.input(home, { target: { value: "3" } });
+  fireEvent.focusOut(home); // A : 3-1
+  await waitFor(() => expect(gates.length).toBe(1));
+  fireEvent.input(away, { target: { value: "2" } });
+  fireEvent.focusOut(away); // B : 3-2, mis en attente
+  await tick();
+  expect(gates.length).toBe(1);
+  gates[0]!.resolve(json(500, { error: { code: "internal", message: "Erreur serveur" } }));
+  await waitFor(() => expect(gates.length).toBe(2)); // B part après l'échec de A
+  gates[1]!.resolve(json(200, { matchId: 10, home: 3, away: 2 }));
+  await screen.findByText("✓ enregistré");
+  await tick();
+  expect(putBodies()).toEqual([
+    { home: 3, away: 1 },
+    { home: 3, away: 2 },
+  ]);
+  expect(home.value).toBe("3");
+  expect(away.value).toBe("2");
+  fireEvent.focusOut(away); // rien de nouveau : pas de troisième envoi
+  await tick();
+  expect(calls("PUT /predictions/10").length).toBe(2);
+});
+
+it("double appui sur l'emplacement X2 : un seul PUT", async () => {
+  const g = deferred();
+  handlers["PUT /sessions/1/x2/10"] = () => g.promise;
+  open();
+  const slot = await screen.findByRole("button", { name: "Poser le X2" });
+  fireEvent.click(slot);
+  fireEvent.click(slot);
+  await tick();
+  expect(calls("PUT /sessions/1/x2/10").length).toBe(1);
+  g.resolve(json(200, { matchId: 10, x2: true }));
+});
+
+it("erreur réseau : message en français", async () => {
+  handlers["PUT /predictions/10"] = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  open();
+  const home = await screen.findByLabelText("Score Lens");
+  const away = screen.getByLabelText("Score Lyon");
+  fireEvent.input(home, { target: { value: "2" } });
+  fireEvent.input(away, { target: { value: "1" } });
+  fireEvent.focusOut(away);
+  await screen.findByText("Connexion impossible, réessaie");
 });

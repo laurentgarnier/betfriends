@@ -22,6 +22,23 @@ function outcomeOf(p: Score | null): Outcome | null {
 
 const str = (n: number | undefined) => (n === undefined ? "" : String(n));
 
+/** Prono saisi : null si les deux cases sont vides, undefined si une seule est remplie. */
+function parse(v: { home: string; away: string }): Score | null | undefined {
+  if (v.home === "" && v.away === "") return null;
+  if (v.home === "" || v.away === "") return undefined;
+  return { home: Number(v.home), away: Number(v.away) };
+}
+
+function same(a: Score | null | undefined, b: Score | null | undefined): boolean {
+  if (!a || !b) return a === b;
+  return a.home === b.home && a.away === b.away;
+}
+
+function errorText(e: unknown): string {
+  if (e instanceof ApiError && e.code === "network") return "Connexion impossible, réessaie";
+  return (e as Error).message;
+}
+
 export function MatchRow({
   match,
   sessionId,
@@ -43,15 +60,39 @@ export function MatchRow({
   const [away, setAway] = useState(str(match.myPrediction?.away));
   const [status, setStatus] = useState<Status>(null);
   const [othersOpen, setOthersOpen] = useState(false);
-  // valeurs courantes lues à la sortie du champ (le rendu peut ne pas être encore passé)
+  const rowRef = useRef<HTMLLIElement>(null);
+  // valeurs courantes des cases (lues sans attendre le rendu)
   const values = useRef({ home, away });
+  // dernier prono confirmé par le serveur
+  const confirmed = useRef<Score | null>(match.myPrediction);
+  // dernier prono envoyé (ou confirmé) : sert à détecter une modification
   const sent = useRef<Score | null>(match.myPrediction);
+  // un envoi à la fois par ligne ; une sortie pendant l'envoi est rejouée ensuite
+  const inFlight = useRef(false);
+  const pending = useRef(false);
+  const x2Busy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
+
+  function setInputs(p: Score | null) {
+    values.current = { home: str(p?.home), away: str(p?.away) };
+    setHome(values.current.home);
+    setAway(values.current.away);
+  }
+
+  /** Recopie le prono du serveur dans les cases, seulement si la ligne est au repos. */
+  function resyncIfIdle() {
+    const row = rowRef.current;
+    if (row && row.contains(document.activeElement)) return; // saisie en cours
+    if (inFlight.current) return;
+    if (!same(parse(values.current), sent.current)) return; // modification non envoyée
+    sent.current = confirmed.current;
+    setInputs(confirmed.current);
+  }
 
   const ph = match.myPrediction?.home;
   const pa = match.myPrediction?.away;
-  // resynchronise après un rechargement de la journée (pas au montage : l'effet
-  // différé écraserait une saisie déjà commencée)
+  // après un rechargement de la journée (pas au montage : l'effet différé
+  // pourrait passer après une saisie déjà commencée)
   const mounted = useRef(false);
   useEffect(() => {
     if (!mounted.current) {
@@ -59,11 +100,10 @@ export function MatchRow({
       return;
     }
     const p = ph === undefined || pa === undefined ? null : { home: ph, away: pa };
+    confirmed.current = p;
     setSaved(p);
-    sent.current = p;
-    values.current = { home: str(ph), away: str(pa) };
-    setHome(str(ph));
-    setAway(str(pa));
+    resyncIfIdle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ph, pa]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -74,56 +114,79 @@ export function MatchRow({
     if (transient) timer.current = setTimeout(() => setStatus(null), 2500);
   }
 
-  function resetInputs(p: Score | null) {
-    values.current = { home: str(p?.home), away: str(p?.away) };
-    setHome(values.current.home);
-    setAway(values.current.away);
-  }
-
-  async function commit() {
-    const { home: h, away: a } = values.current;
-    let next: Score | null;
-    if (h === "" && a === "") next = null;
-    else if (h !== "" && a !== "") next = { home: Number(h), away: Number(a) };
-    else return; // un seul score : on attend l'autre
-    const prev = sent.current;
-    if (next === null ? prev === null : prev !== null && prev.home === next.home && prev.away === next.away) return;
+  async function commit(): Promise<void> {
+    if (inFlight.current) {
+      pending.current = true; // rejoué avec les dernières valeurs à la fin de l'envoi
+      return;
+    }
+    const next = parse(values.current);
+    if (next === undefined) return; // un seul score : on attend l'autre
+    if (same(next, sent.current)) {
+      resyncIfIdle();
+      return;
+    }
     if (!online || !navigator.onLine) {
       show({ kind: "error", text: "Hors ligne : prono non enregistré" });
       return;
     }
     sent.current = next;
+    inFlight.current = true;
+    let locked = false;
     try {
       if (next) await api("PUT", `/predictions/${match.id}`, next);
       else await api("DELETE", `/predictions/${match.id}`);
+      confirmed.current = next;
       setSaved(next);
       show({ kind: "ok", text: "✓ enregistré" }, true);
       onChanged();
     } catch (e) {
-      sent.current = prev;
+      // ne revenir en arrière que si aucun envoi plus récent n'a pris la place
+      if (same(sent.current, next)) sent.current = confirmed.current;
       if (e instanceof ApiError && e.code === "locked") {
-        resetInputs(saved);
+        locked = true;
         show({ kind: "error", text: "Match commencé, prono non modifié" });
         onChanged();
       } else {
-        show({ kind: "error", text: (e as Error).message });
+        show({ kind: "error", text: errorText(e) });
       }
+    } finally {
+      inFlight.current = false;
+    }
+    if (locked) {
+      pending.current = false;
+      sent.current = confirmed.current;
+      setInputs(confirmed.current);
+    } else if (pending.current) {
+      pending.current = false;
+      await commit();
+    } else {
+      resyncIfIdle();
     }
   }
 
+  function onFocusOut(e: FocusEvent) {
+    const to = e.relatedTarget as Node | null;
+    if (to && rowRef.current?.contains(to)) return; // on reste dans la ligne (domicile → extérieur)
+    void commit();
+  }
+
   async function toggleX2(on: boolean) {
+    if (x2Busy.current) return;
     if (!online || !navigator.onLine) {
       show({ kind: "error", text: "Hors ligne : X2 non enregistré" });
       return;
     }
+    x2Busy.current = true;
     try {
       await api(on ? "PUT" : "DELETE", `/sessions/${sessionId}/x2/${match.id}`);
       show(null);
       onChanged();
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "";
-      show({ kind: "error", text: X2_ERRORS[code] ?? (e as Error).message });
+      show({ kind: "error", text: X2_ERRORS[code] ?? errorText(e) });
       if (code === "locked") onChanged();
+    } finally {
+      x2Busy.current = false;
     }
   }
 
@@ -155,7 +218,7 @@ export function MatchRow({
   );
 
   return (
-    <li class={`match-row${fav ? " fav" : ""}${match.locked ? " locked" : ""}`}>
+    <li ref={rowRef} class={`match-row${fav ? " fav" : ""}${match.locked ? " locked" : ""}`} onFocusOut={onFocusOut}>
       <div class="mr-joker">{joker}</div>
       <div class="mr-time">
         {live ? <span class="live-pill">{match.liveMinute ?? "direct"}</span> : <span>{formatTime(match.kickoffUtc)}</span>}
@@ -191,7 +254,6 @@ export function MatchRow({
                 values.current = { ...values.current, home: v };
                 setHome(v);
               }}
-              onBlur={commit}
             />
             <ScoreInput
               label={`Score ${match.away.name}`}
@@ -200,7 +262,6 @@ export function MatchRow({
                 values.current = { ...values.current, away: v };
                 setAway(v);
               }}
-              onBlur={commit}
             />
           </>
         )}

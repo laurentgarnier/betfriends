@@ -5,12 +5,10 @@ export function ScoreInput({
   value,
   label,
   onChange,
-  onBlur,
 }: {
   value: string;
   label: string;
   onChange: (v: string) => void;
-  onBlur: () => void;
 }) {
   return (
     <input
@@ -29,7 +27,6 @@ export function ScoreInput({
         else if (VALID.test(v) && Number(v) <= 20) onChange(String(Number(v)));
         else el.value = value; // saisie refusée : on rétablit la valeur précédente
       }}
-      onBlur={onBlur}
     />
   );
 }
