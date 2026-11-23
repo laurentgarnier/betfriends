@@ -32,6 +32,10 @@ describe("outils admin", () => {
     expect(text).toContain('"Les ""potes"", ok\nligne 2"');
     expect(text.split("\r\n")[0]).toContain("closed_at");
     expect((await api("/admin/export/auth_tokens.csv", {}, admin)).status).toBe(404);
+    // propriétés héritées d'Object.prototype : inconnues aussi
+    for (const f of ["constructor.csv", "__proto__.csv", "__define_getter__.csv", "valueOf.csv"]) {
+      expect((await api(`/admin/export/${f}`, {}, admin)).status).toBe(404);
+    }
     expect((await api("/admin/export/predictions.csv", {}, admin)).status).toBe(200);
   });
 

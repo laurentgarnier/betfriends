@@ -426,7 +426,7 @@ function csvField(v: unknown): string {
 
 adminRoutes.get("/export/:file", async (c) => {
   const m = /^([a-z_]+)\.csv$/.exec(c.req.param("file"));
-  const sql = m ? EXPORTS[m[1]!] : undefined;
+  const sql = m && Object.hasOwn(EXPORTS, m[1]!) ? EXPORTS[m[1]!] : undefined;
   if (!sql) throw new ApiError(404, "not_found", "Table inconnue");
   const raw = await c.env.DB.prepare(sql).raw<unknown[]>({ columnNames: true });
   const [cols, ...rows] = raw as [string[], ...unknown[][]];
