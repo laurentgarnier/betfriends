@@ -140,7 +140,24 @@ button.x2-pill {
   flex: none;
   font-size: 11px;
 }
+.mr-label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.mr-team.home .mr-label {
+  align-items: flex-end;
+}
+.mr-label .form-dots {
+  gap: 2px;
+}
+.mr-label .form-dot {
+  width: 6px;
+  height: 6px;
+}
 .mr-name {
+  max-width: 100%;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

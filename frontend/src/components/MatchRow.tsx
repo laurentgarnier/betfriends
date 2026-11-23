@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api, ApiError } from "../lib/api";
 import { formatTime } from "../lib/format";
 import { useOnline } from "../lib/hooks";
-import type { MatchdayMatch, Outcome, Score } from "../lib/types";
+import type { Form, MatchdayMatch, Outcome, Score, Team } from "../lib/types";
 import { Crest } from "./Crest";
+import { FormDots } from "./FormDots";
 import { ScoreInput } from "./ScoreInput";
 import { Sheet } from "./Sheet";
 
@@ -39,12 +40,23 @@ function errorText(e: unknown): string {
   return (e as Error).message;
 }
 
+/** Nom court du club, avec ses pastilles de forme en petit dessous quand elles sont connues. */
+function TeamLabel({ team, form }: { team: Team; form?: Form[] }) {
+  return (
+    <span class="mr-label">
+      <span class="mr-name">{team.shortName ?? team.name}</span>
+      {form && form.length > 0 && <FormDots form={form} />}
+    </span>
+  );
+}
+
 export function MatchRow({
   match,
   sessionId,
   favTeamId,
   x2Available,
   alsoFor = [],
+  forms,
   onChanged,
 }: {
   match: MatchdayMatch;
@@ -52,6 +64,8 @@ export function MatchRow({
   favTeamId: number | null;
   x2Available: boolean;
   alsoFor?: string[];
+  /** Forme récente par id de club (classement de la compétition) ; absente = pas de pastilles. */
+  forms?: ReadonlyMap<number, Form[]>;
   onChanged: () => void;
 }) {
   const online = useOnline();
@@ -282,7 +296,7 @@ export function MatchRow({
               ⭐
             </span>
           )}
-          <span class="mr-name">{match.home.shortName ?? match.home.name}</span>
+          <TeamLabel team={match.home} form={forms?.get(match.home.id)} />
           <Crest team={match.home} size={22} />
         </span>
         <span class="mr-score">
@@ -314,7 +328,7 @@ export function MatchRow({
         </span>
         <span class="mr-team away">
           <Crest team={match.away} size={22} />
-          <span class="mr-name">{match.away.shortName ?? match.away.name}</span>
+          <TeamLabel team={match.away} form={forms?.get(match.away.id)} />
         </span>
       </div>
       <div class="mr-sub">

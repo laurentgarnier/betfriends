@@ -126,6 +126,21 @@ it("affiche les cotes en points dans l'ordre 1 / N / 2", async () => {
   expect(screen.getAllByText("compte aussi pour : Les collègues").length).toBe(2);
 });
 
+it("affiche la forme des deux clubs sous leurs noms", async () => {
+  const row = (id: number, name: string, form: string[]) => ({
+    position: 1, team: team(id, name), points: 0, playedGames: 5, goalDifference: 0, won: 0, draw: 0, lost: 0, form,
+  });
+  handlers["GET /competitions/FL1/standings"] = () =>
+    json(200, { updatedAt: null, table: [row(100, "Lens", ["V", "V", "N", "D", "V"]), row(101, "Lyon", ["D", "N"])] });
+  open();
+  const lensRow = (await screen.findByText("Lens")).closest(".match-row") as HTMLElement;
+  await waitFor(() => expect(within(lensRow).getByRole("img", { name: "Forme : V V N D V" })).toBeTruthy());
+  expect(within(lensRow).getByRole("img", { name: "Forme : D N" })).toBeTruthy();
+  // pas de classement connu pour PSG / Nantes → pas de pastilles
+  const psgRow = screen.getByText("PSG").closest(".match-row") as HTMLElement;
+  expect(within(psgRow).queryByRole("img", { name: /^Forme/ })).toBeNull();
+});
+
 it("enregistre le prono quand les deux scores sont saisis", async () => {
   let sent: unknown;
   handlers["PUT /predictions/10"] = (b) => {

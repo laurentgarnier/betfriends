@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { EmptyState } from "../components/EmptyState";
 import { Layout } from "../components/Layout";
 import { MatchRow } from "../components/MatchRow";
@@ -9,7 +9,7 @@ import { dayKey, formatDayHeader } from "../lib/format";
 import { useAsync, useLive, useVisible } from "../lib/hooks";
 import { navigate, useRoute } from "../lib/router";
 import { useSelectedSession } from "../lib/session";
-import type { MatchdayMatch, MatchdayView, MeSession, SessionInfo } from "../lib/types";
+import type { MatchdayMatch, MatchdayView, MeSession, SessionInfo, Standings } from "../lib/types";
 
 const OVER = new Set(["FINISHED", "CANCELLED", "AWARDED", "POSTPONED"]);
 const sinceKickoff = (m: MatchdayMatch, now: number) => now - Date.parse(m.kickoffUtc);
@@ -38,6 +38,16 @@ function PronosBody({ session }: { session: MeSession }) {
   const view = useAsync<MatchdayView | null>(
     () => (md === null ? Promise.resolve(null) : api<MatchdayView>("GET", `/sessions/${session.id}/matchdays/${md}`)),
     [session.id, md],
+  );
+
+  // Forme récente des clubs (classement de la compétition) ; un échec n'empêche pas de pronostiquer.
+  const standings = useAsync(
+    () => api<Standings>("GET", `/competitions/${session.competitionCode}/standings`).catch(() => null),
+    [session.competitionCode],
+  );
+  const forms = useMemo(
+    () => new Map((standings.data?.table ?? []).map((r) => [r.team.id, r.form] as const)),
+    [standings.data],
   );
 
   const [now, setNow] = useState(() => Date.now());
@@ -152,6 +162,7 @@ function PronosBody({ session }: { session: MeSession }) {
                   favTeamId={favTeamId}
                   x2Available={x2Available}
                   alsoFor={alsoFor}
+                  forms={forms}
                   onChanged={view.reload}
                 />
               ))}

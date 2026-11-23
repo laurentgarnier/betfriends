@@ -83,7 +83,7 @@
   │ Terminé 🔒 Ton prono 1-0 · +0 pts               │
   ╰─────────────────────────────────────────────────╯
 ```
-- **Ligne 1** : `[X2] Domicile [écu] [score] – [score] [écu] Extérieur`. Le nom du club qui reçoit est aligné à droite contre son écusson, celui du visiteur à gauche après le sien (nom court, à défaut le nom complet, tronqué par « … » s'il est trop long) ; le bloc des scores est centré.
+- **Ligne 1** : `[X2] Domicile [écu] [score] – [score] [écu] Extérieur`. Le nom du club qui reçoit est aligné à droite contre son écusson, celui du visiteur à gauche après le sien (nom court, à défaut le nom complet, tronqué par « … » s'il est trop long) ; le bloc des scores est centré. Sous chaque nom, en petit : les pastilles de forme du club (5 derniers matchs, V vert / N gris / D rouge, la plus récente à droite), lues dans le classement de la compétition ; rien si la forme n'est pas connue.
 - **Joker X2** en pastille entière en début de ligne, jamais rognée : pastille or « X2 » quand il est posé (toucher pour le retirer) ; pastille « X2 » en pointillés quand il est disponible (toucher pour le poser) ; emplacement invisible de même largeur sinon (verrouillé sans joker, ou joker déjà posé ailleurs), pour garder l'alignement.
 - Match non verrouillé : deux cases de score 30×30 aux coins arrondis (vides : fond gris clair et « – » ; remplies : fond orange pâle).
 - Match verrouillé : le score réel en gras à la place des cases (rouge en direct), « – » tant qu'il n'y a pas de score.
