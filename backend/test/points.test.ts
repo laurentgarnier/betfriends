@@ -145,6 +145,14 @@ describe("calcul des points", () => {
     await score(admin, live, 1, 0, "LIVE");
     expect(await pointsOf(live)).toHaveLength(1);
 
+    // un match en cours bloque la clôture
+    const blocked = await send("POST", `/admin/sessions/${sid}/close`, undefined, admin);
+    expect(blocked.status).toBe(409);
+    expect((await json(blocked)).error.code).toBe("matches_live");
+    expect((await env.DB.prepare("SELECT closed_at FROM sessions WHERE id = ?").bind(sid).first<{ closed_at: string | null }>())?.closed_at).toBeNull();
+    // interrompu : ses lignes provisoires restent jusqu'à la clôture
+    await env.DB.prepare("UPDATE matches SET status = 'SUSPENDED' WHERE id = ?").bind(live).run();
+
     const r = await send("POST", `/admin/sessions/${sid}/close`, undefined, admin);
     expect(r.status).toBe(200);
     expect((await json(r)).session).toMatchObject({ id: sid, status: "closed" });
@@ -162,5 +170,32 @@ describe("calcul des points", () => {
     expect(again.status).toBe(409);
     expect((await json(again)).error.code).toBe("session_closed");
     expect((await send("POST", "/admin/sessions/999999/close", undefined, admin)).status).toBe(404);
+  });
+
+  it("clôture définitive : match reporté rejoué sans changer de coup d'envoi, X2 non restauré", async () => {
+    const other = await createSession(admin, 1, 5, "Autre");
+    await addMember(admin, other.id, "0610000000", "alice");
+    const played = await match(1, nowPlus(-300));
+    const postponed = await match(2, nowPlus(-200), "POSTPONED");
+    const suspended = await match(2, nowPlus(-100), "SUSPENDED");
+    for (const m of [played, postponed, suspended]) await pred(members[0].id, m, 1, 0);
+    await x2(sid, members[0].id, postponed);
+    await x2(other.id, members[0].id, postponed);
+    await score(admin, played, 1, 0);
+    expect((await send("POST", `/admin/sessions/${sid}/close`, undefined, admin)).status).toBe(200);
+
+    // rejoués plus tard avec leur coup d'envoi d'origine (antérieur à la clôture)
+    await score(admin, postponed, 1, 0);
+    await score(admin, suspended, 1, 0);
+    const rowsP = await pointsOf(postponed);
+    expect(rowsP.filter((x) => x.session_id === sid)).toEqual([]);
+    // la session restée ouverte compte le match, avec son X2
+    expect(rowsP.filter((x) => x.session_id === other.id).map((x) => [x.user_id, x.total, x.x2])).toEqual([[members[0].id, 188, 1]]);
+    expect((await pointsOf(suspended)).filter((x) => x.session_id === sid)).toEqual([]);
+    // le match joué avant la clôture reste compté et recalculable
+    await score(admin, played, 1, 0);
+    expect((await pointsOf(played)).filter((x) => x.session_id === sid)).toHaveLength(1);
+    const x2Closed = await env.DB.prepare("SELECT COUNT(*) AS n FROM x2_uses WHERE session_id = ?").bind(sid).first<{ n: number }>();
+    expect(x2Closed?.n).toBe(0);
   });
 });

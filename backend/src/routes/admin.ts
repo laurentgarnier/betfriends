@@ -221,6 +221,13 @@ adminRoutes.post("/sessions/:id/close", async (c) => {
   const db = c.env.DB;
   const s = await loadSession(db, id);
   if (s.closed_at !== null) throw new ApiError(409, "session_closed", "La session est déjà clôturée");
+  const live = await db
+    .prepare(
+      `SELECT 1 AS x FROM matches WHERE competition_code = ? AND season = ? AND matchday BETWEEN ? AND ? AND status = 'LIVE' LIMIT 1`,
+    )
+    .bind(s.competition_code, s.season, s.start_matchday, s.end_matchday)
+    .first();
+  if (live) throw new ApiError(409, "matches_live", "Un match de la session est en cours");
   await closeSession(db, id);
   const u = await loadSession(db, id);
   return c.json({ session: sessionJson(u, await sessionStatus(db, u)) });

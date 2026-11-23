@@ -8,7 +8,7 @@ export const json = async (r: Response): Promise<any> => r.json();
 
 export async function resetDb() {
   for (const t of [
-    "x2_uses", "match_points", "predictions", "matches", "session_members", "sessions", "competitions",
+    "session_excluded_matches", "x2_uses", "match_points", "predictions", "matches", "session_members", "sessions", "competitions",
     "favorite_teams", "reset_requests", "auth_tokens", "teams", "users",
   ]) {
     await env.DB.prepare(`DELETE FROM ${t}`).run();

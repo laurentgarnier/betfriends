@@ -65,6 +65,7 @@ export async function recomputeMatch(db: D1Database, matchId: number): Promise<v
           WHERE s.competition_code = ?2 AND s.season = ?3 AND ?4 BETWEEN s.start_matchday AND s.end_matchday
             AND (s.closed_at IS NULL OR s.closed_at > ?5)
             AND sm.joined_at <= ?5 AND (sm.left_at IS NULL OR sm.left_at > ?5)
+            AND NOT EXISTS (SELECT 1 FROM session_excluded_matches e WHERE e.session_id = s.id AND e.match_id = ?1)
        ),
        counts AS (
          SELECT session_id,
@@ -109,16 +110,23 @@ export async function recomputeMatch(db: D1Database, matchId: number): Promise<v
 }
 
 /**
- * Clôture manuelle : closed_at = maintenant, et les matchs non terminés de la session ne comptent plus
- * pour elle (points supprimés, X2 rendus).
+ * Clôture manuelle : closed_at = maintenant, et les matchs non terminés de la session sont exclus
+ * définitivement pour elle (session_excluded_matches ; points supprimés, X2 rendus).
  */
 export async function closeSession(db: D1Database, sessionId: number): Promise<void> {
-  const unfinished = `SELECT m.id FROM matches m JOIN sessions s ON s.id = ?
-     WHERE m.competition_code = s.competition_code AND m.season = s.season
-       AND m.matchday BETWEEN s.start_matchday AND s.end_matchday AND m.status != 'FINISHED'`;
+  const excluded = "SELECT match_id FROM session_excluded_matches WHERE session_id = ?";
   await db.batch([
     db.prepare("UPDATE sessions SET closed_at = ? WHERE id = ?").bind(new Date().toISOString(), sessionId),
-    db.prepare(`DELETE FROM match_points WHERE session_id = ? AND match_id IN (${unfinished})`).bind(sessionId, sessionId),
-    db.prepare(`DELETE FROM x2_uses WHERE session_id = ? AND match_id IN (${unfinished})`).bind(sessionId, sessionId),
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO session_excluded_matches (session_id, match_id)
+         SELECT s.id, m.id FROM sessions s JOIN matches m
+             ON m.competition_code = s.competition_code AND m.season = s.season
+            AND m.matchday BETWEEN s.start_matchday AND s.end_matchday
+          WHERE s.id = ? AND m.status != 'FINISHED'`,
+      )
+      .bind(sessionId),
+    db.prepare(`DELETE FROM match_points WHERE session_id = ? AND match_id IN (${excluded})`).bind(sessionId, sessionId),
+    db.prepare(`DELETE FROM x2_uses WHERE session_id = ? AND match_id IN (${excluded})`).bind(sessionId, sessionId),
   ]);
 }
