@@ -93,10 +93,12 @@ competitionRoutes.get("/:code/matches", async (c) => {
     if (!/^\d+$/.test(raw) || Number(raw) < 1) throw new ApiError(400, "invalid_matchday", "Journée invalide");
     matchday = Number(raw);
   } else {
+    // journée du prochain match à jouer (le plus tôt parmi SCHEDULED / LIVE) : un reporté ne bloque pas
     const open = await db
       .prepare(
-        `SELECT MIN(matchday) AS md FROM matches
-          WHERE competition_code = ? AND season = ? AND status NOT IN ('FINISHED','CANCELLED','AWARDED')`,
+        `SELECT matchday AS md FROM matches
+          WHERE competition_code = ? AND season = ? AND status IN ('SCHEDULED','LIVE')
+          ORDER BY kickoff_utc, id LIMIT 1`,
       )
       .bind(code, season)
       .first<{ md: number | null }>();

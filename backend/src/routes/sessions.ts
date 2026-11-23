@@ -97,10 +97,12 @@ sessionRoutes.get("/:id", async (c) => {
   const id = s.id;
   const isAdmin = user.role === "admin";
   const x2Left = await countX2Left(db, s, user.id);
+  // journée du prochain match à jouer (le plus tôt parmi SCHEDULED / LIVE) : un reporté ne bloque pas
   const next = await db
     .prepare(
-      `SELECT MIN(matchday) AS md FROM matches WHERE competition_code = ? AND season = ?
-         AND matchday BETWEEN ? AND ? AND status NOT IN ('FINISHED','AWARDED','CANCELLED')`,
+      `SELECT matchday AS md FROM matches WHERE competition_code = ? AND season = ?
+         AND matchday BETWEEN ? AND ? AND status IN ('SCHEDULED','LIVE')
+        ORDER BY kickoff_utc, id LIMIT 1`,
     )
     .bind(s.competition_code, s.season, s.start_matchday, s.end_matchday)
     .first<{ md: number | null }>();

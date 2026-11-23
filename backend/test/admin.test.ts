@@ -118,6 +118,20 @@ describe("admin", () => {
     expect(ga.inviteCode).toBe(s.inviteCode);
   });
 
+  it("GET /sessions/:id : prochaine journée = journée du 1er match SCHEDULED/LIVE de la session, reportés ignorés", async () => {
+    const s = await newSession(admin, { start_matchday: 2, end_matchday: 6 });
+    const seed = (matchday: number, minutes: number, status: string) =>
+      seedMatch({ competition: "FL1", season: s.season, matchday, kickoffUtc: nowPlus(minutes), home: 1, away: 2, status });
+    await seed(1, 1000, "SCHEDULED"); // hors session
+    await seed(2, -9000, "POSTPONED");
+    await seed(3, -5000, "FINISHED");
+    await seed(5, 2000, "SCHEDULED");
+    await seed(4, 3000, "SCHEDULED");
+    expect((await json(await api(`/sessions/${s.id}`, {}, admin))).nextMatchday).toBe(5);
+    await env.DB.prepare("UPDATE matches SET status = 'FINISHED' WHERE status = 'SCHEDULED' AND matchday > 1").run();
+    expect((await json(await api(`/sessions/${s.id}`, {}, admin))).nextMatchday).toBe(6);
+  });
+
   it("modification de session : enjeu figé une fois la session commencée", async () => {
     const s = await newSession();
     const ok = await patch(`/admin/sessions/${s.id}`, { stake: "Une bière", x2_per_player: 2 }, admin);

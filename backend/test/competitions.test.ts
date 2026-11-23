@@ -43,6 +43,19 @@ describe("GET /competitions/:code/matches", () => {
     expect((await json(await get("/competitions/FL1/matches"))).matchday).toBe(2);
   });
 
+  it("un match reporté d'une ancienne journée ne bloque pas la journée par défaut", async () => {
+    await seedMatch({ competition: "FL1", season: 2026, matchday: 1, kickoffUtc: nowPlus(-9000), home: 1, away: 2, status: "POSTPONED" });
+    const b = await seedMatch({ competition: "FL1", season: 2026, matchday: 2, kickoffUtc: nowPlus(-5000), home: 1, away: 3 });
+    await setScore(b, 1, 0);
+    await seedMatch({ competition: "FL1", season: 2026, matchday: 4, kickoffUtc: nowPlus(3000), home: 2, away: 3 });
+    // journée 3 : premier coup d'envoi (kickoff_utc, id) parmi les SCHEDULED / LIVE, même si sa journée est plus grande
+    await seedMatch({ competition: "FL1", season: 2026, matchday: 3, kickoffUtc: nowPlus(1000), home: 1, away: 2 });
+    expect((await json(await get("/competitions/FL1/matches"))).matchday).toBe(3);
+    // plus aucun SCHEDULED / LIVE : dernière journée
+    await env.DB.prepare("UPDATE matches SET status = 'FINISHED' WHERE status = 'SCHEDULED'").run();
+    expect((await json(await get("/competitions/FL1/matches"))).matchday).toBe(4);
+  });
+
   it("aucun match -> matchday null; code inconnu -> 404; matchday invalide -> 400", async () => {
     await env.DB.prepare("INSERT INTO competitions (code, season, name) VALUES ('PL', 2026, 'PL')").run();
     expect(await json(await get("/competitions/PL/matches"))).toEqual({ matchday: null, matches: [] });
