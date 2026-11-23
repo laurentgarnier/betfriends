@@ -121,7 +121,8 @@ it("l'export télécharge le CSV avec le jeton", async () => {
   const origRevoke = URL.revokeObjectURL;
   const create = vi.fn(() => "blob:x");
   (URL as any).createObjectURL = create;
-  (URL as any).revokeObjectURL = vi.fn();
+  const revoke = vi.fn();
+  (URL as any).revokeObjectURL = revoke;
   const downloads: string[] = [];
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
     downloads.push(this.download);
@@ -134,6 +135,9 @@ it("l'export télécharge le CSV avec le jeton", async () => {
     expect(create).toHaveBeenCalled();
     expect(downloads).toEqual(["users.csv"]);
     const f = (fetch as any).mock.calls.find((c: any[]) => String(c[0]).endsWith("/admin/export/users.csv"));
+    expect(f).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 0)); // revoke différé
+    expect(revoke).toHaveBeenCalledWith("blob:x");
     expect(new Headers(f[1].headers).get("Authorization")).toBe("Bearer tok");
   } finally {
     click.mockRestore();
