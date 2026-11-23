@@ -214,7 +214,12 @@ adminRoutes.post("/sessions/:id/members", async (c) => {
       .bind(id, user.id, now())
       .run();
   } else if (m.left_at !== null) {
-    await db.prepare("UPDATE session_members SET left_at = NULL WHERE session_id = ? AND user_id = ?").bind(id, user.id).run();
+    // réintégration : nouvelle période d'appartenance à partir de maintenant (les matchs joués pendant
+    // l'absence, ou avant la première période, ne comptent pas pour lui)
+    await db
+      .prepare("UPDATE session_members SET joined_at = ?, left_at = NULL WHERE session_id = ? AND user_id = ?")
+      .bind(now(), id, user.id)
+      .run();
   }
   return c.json({ userId: user.id, phone, created: password !== undefined, ...(password ? { password } : {}) }, status);
 });

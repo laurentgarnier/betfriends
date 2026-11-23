@@ -101,6 +101,32 @@ describe("calcul des points", () => {
     expect(await pointsOf(m)).toEqual(before);
   });
 
+  it("réintégration : la période d'absence ne compte pas, les points des autres sont inchangés au recalcul", async () => {
+    const m = await exampleMatch();
+    const alice = members[0];
+    // alice retirée avant le coup d'envoi du match
+    expect((await send("DELETE", `/admin/sessions/${sid}/members/${alice.id}`, undefined, admin)).status).toBe(204);
+    await env.DB.prepare("UPDATE session_members SET left_at = ? WHERE user_id = ? AND session_id = ?").bind(nowPlus(-200), alice.id, sid).run();
+    await score(admin, m, 2, 1);
+    const before = await pointsOf(m);
+    expect(before.map((x) => [x.user_id, x.total])).toEqual([
+      [members[1].id, 91],
+      [members[2].id, 21],
+      [members[3].id, 0],
+    ]);
+    // réintégrée : joined_at = maintenant, left_at = NULL
+    const t0 = Date.now();
+    expect((await send("POST", `/admin/sessions/${sid}/members`, { phone: "0610000000" }, admin)).status).toBe(200);
+    const sm = await env.DB.prepare("SELECT joined_at, left_at FROM session_members WHERE user_id = ? AND session_id = ?")
+      .bind(alice.id, sid)
+      .first<{ joined_at: string; left_at: string | null }>();
+    expect(sm!.left_at).toBeNull();
+    expect(Date.parse(sm!.joined_at)).toBeGreaterThanOrEqual(t0 - 1000);
+    // recalcul admin du match joué pendant son absence : rien ne change
+    expect((await score(admin, m, 2, 1)).status).toBe(200);
+    expect(await pointsOf(m)).toEqual(before);
+  });
+
   it("correction du score : lignes remplacées", async () => {
     const m = await exampleMatch();
     await score(admin, m, 2, 1);

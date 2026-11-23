@@ -173,4 +173,5 @@ Accessible à tout parieur connecté, indépendamment des pronostics, pour chaqu
 - ✅ Liste des demandes de réinitialisation en attente.
 - ✅ Correction manuelle d'un résultat de match ou d'une cote en cas d'erreur de la source externe (recalcul automatique des points).
 - ✅ Retrait d'un parieur d'une session : il ne marque plus de points sur les matchs dont le coup d'envoi est postérieur au retrait ; ses points passés restent et il reste dans les classements (marqué « parti »).
+- ✅ Réintégration d'un parieur retiré : sa période d'appartenance recommence à la réintégration (une seule période est mémorisée). Ses pronos sur les matchs dont le coup d'envoi précède la réintégration (pendant son absence, ou avant sa première période) ne comptent pas, y compris lors d'un recalcul ultérieur. Les points déjà calculés de sa première période restent tant que le match concerné n'est pas recalculé (une correction admin d'un tel match les retire).
 - ✅ Désactivation d'un compte : il ne peut plus se connecter ; équivaut à un retrait de toutes ses sessions à cette date.
