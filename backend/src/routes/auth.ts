@@ -47,15 +47,16 @@ authRoutes.post("/login", async (c) => {
     throw new ApiError(423, "locked", "Compte verrouillé temporairement, réessayez plus tard");
   }
   if (!(await verifyPassword(body.password, user.password_hash))) {
-    const fails = user.failed_logins + 1;
-    if (fails >= MAX_FAILS) {
-      await db
-        .prepare("UPDATE users SET failed_logins = 0, locked_until = ? WHERE id = ?")
-        .bind(new Date(now.getTime() + LOCK_MS).toISOString(), user.id)
-        .run();
-    } else {
-      await db.prepare("UPDATE users SET failed_logins = ? WHERE id = ?").bind(fails, user.id).run();
-    }
+    // Incrément atomique côté SQL (les requêtes parallèles ne doivent pas écraser le compteur).
+    await db
+      .prepare(
+        `UPDATE users SET
+           locked_until = CASE WHEN failed_logins + 1 >= ? THEN ? ELSE locked_until END,
+           failed_logins = CASE WHEN failed_logins + 1 >= ? THEN 0 ELSE failed_logins + 1 END
+         WHERE id = ?`,
+      )
+      .bind(MAX_FAILS, new Date(Date.now() + LOCK_MS).toISOString(), MAX_FAILS, user.id)
+      .run();
     throw invalid();
   }
   await db.prepare("UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?").bind(user.id).run();

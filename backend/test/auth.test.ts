@@ -61,6 +61,26 @@ describe("auth", () => {
     expect(((await res.json()) as any).error.code).toBe("locked");
   });
 
+  it("verrou expiré : le bon mot de passe passe et le compteur repart de zéro", async () => {
+    await createAdmin();
+    for (let i = 0; i < 5; i++) await post("/auth/login", { phone: "+33600000001", password: "mauvais" });
+    await env.DB.prepare("UPDATE users SET locked_until = ?").bind(new Date(Date.now() - 1000).toISOString()).run();
+    expect((await post("/auth/login", { phone: "+33600000001", password: "adminpass" })).status).toBe(200);
+    const u = await env.DB.prepare("SELECT failed_logins FROM users").first<{ failed_logins: number }>();
+    expect(u!.failed_logins).toBe(0);
+    // le compteur repart bien de zéro : 4 échecs ne verrouillent pas
+    for (let i = 0; i < 4; i++) await post("/auth/login", { phone: "+33600000001", password: "mauvais" });
+    expect((await post("/auth/login", { phone: "+33600000001", password: "adminpass" })).status).toBe(200);
+  });
+
+  it("échecs parallèles : le verrouillage tient", async () => {
+    await createAdmin();
+    await Promise.all(
+      Array.from({ length: 6 }, () => post("/auth/login", { phone: "+33600000001", password: "mauvais" })),
+    );
+    expect((await post("/auth/login", { phone: "+33600000001", password: "adminpass" })).status).toBe(423);
+  });
+
   it("jeton invalide → 401 ; logout révoque le jeton", async () => {
     const t = await createAdmin();
     expect((await api("/me", {}, "bogus")).status).toBe(401);
