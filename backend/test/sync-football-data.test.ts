@@ -80,7 +80,7 @@ describe("synchro football-data.org", () => {
     });
     expect(await count("SELECT COUNT(*) AS n FROM matches WHERE competition_code = 'FL1' AND season = 2026")).toBe(18);
     expect(await matchRow(544001)).toMatchObject({
-      matchday: 1, kickoff_utc: "2026-08-14T15:00:00Z", status: "FINISHED", home_score: 2, away_score: 1, score_source: "football-data",
+      matchday: 1, kickoff_utc: "2026-08-14T15:00:00.000Z", status: "FINISHED", home_score: 2, away_score: 1, score_source: "football-data",
     });
     expect(await matchRow(544010)).toMatchObject({ matchday: 2, status: "SCHEDULED", home_score: null, away_score: null, score_source: null });
 
@@ -140,14 +140,34 @@ describe("synchro football-data.org", () => {
     const s2 = await withGlobalFetch(second, () => createSession(admin, 1, 10, "Les collègues"));
     expect(s2.season).toBe(2026);
     expect(second.calls.map((c) => c.url.pathname)).toEqual(["/v4/competitions/FL1"]);
-    expect((await matchRow(544010))!.kickoff_utc).toBe("2026-08-21T15:00:00Z"); // calendrier non resynchronisé
+    expect((await matchRow(544010))!.kickoff_utc).toBe("2026-08-21T15:00:00.000Z"); // calendrier non resynchronisé
     expect(await env.DB.prepare("SELECT enabled FROM competitions WHERE code = 'FL1' AND season = 2026").first()).toEqual({ enabled: 1 });
   });
 
   it("2e synchro : horaire modifié → kickoff_utc mis à jour", async () => {
     expect(await ensureCompetition(env, "FL1", fakeFetch())).toBe(2026);
     await syncMatches(env, "FL1", 2026, undefined, fakeFetch({ mutate: (ms) => { ms[9].utcDate = "2026-08-21T19:45:00Z"; } }));
-    expect((await matchRow(544010))!.kickoff_utc).toBe("2026-08-21T19:45:00Z");
+    expect((await matchRow(544010))!.kickoff_utc).toBe("2026-08-21T19:45:00.000Z");
+    // même instant dans un autre format : aucune écriture
+    const before = await env.DB.prepare("SELECT updated_at FROM matches WHERE id = 544010").first<{ updated_at: string }>();
+    await syncMatches(env, "FL1", 2026, undefined, fakeFetch({ mutate: (ms) => { ms[9].utcDate = "2026-08-21T21:45:00+02:00"; } }));
+    expect(await env.DB.prepare("SELECT kickoff_utc, updated_at FROM matches WHERE id = 544010").first()).toEqual({
+      kickoff_utc: "2026-08-21T19:45:00.000Z", updated_at: before!.updated_at,
+    });
+  });
+
+  it("migration 0003 : kickoff_utc existants normalisés au format toISOString", async () => {
+    const samples = ["2026-08-14T15:00:00Z", "2026-08-14T15:00:00.000Z", "2026-08-14T15:00:00.5Z", "2026-12-31T23:59:59.123Z"];
+    await env.DB.prepare("INSERT INTO teams (id, name) VALUES (1, 'A'), (2, 'B')").run();
+    const insert = env.DB.prepare(
+      "INSERT INTO matches (id, competition_code, season, matchday, kickoff_utc, home_team_id, away_team_id, status, updated_at) VALUES (?, 'FL1', 2026, 1, ?, 1, 2, 'SCHEDULED', 'x')",
+    );
+    await env.DB.batch(samples.map((k, i) => insert.bind(i + 1, k)));
+    const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0003"));
+    expect(migration).toBeDefined();
+    for (const q of migration!.queries) await env.DB.prepare(q).run();
+    const rows = (await env.DB.prepare("SELECT id, kickoff_utc FROM matches ORDER BY id").all<{ id: number; kickoff_utc: string }>()).results;
+    expect(rows.map((r) => r.kickoff_utc)).toEqual(samples.map((k) => new Date(k).toISOString()));
   });
 
   it("transmet les filtres dateFrom/dateTo/matchday", async () => {
@@ -169,7 +189,7 @@ describe("synchro football-data.org", () => {
       },
     }));
     expect(await matchRow(544001)).toMatchObject({
-      kickoff_utc: "2026-08-14T20:00:00Z", matchday: 3, home_score: 5, away_score: 4, score_source: "admin", status: "FINISHED",
+      kickoff_utc: "2026-08-14T20:00:00.000Z", matchday: 3, home_score: 5, away_score: 4, score_source: "admin", status: "FINISHED",
     });
   });
 

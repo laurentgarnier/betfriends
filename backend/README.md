@@ -26,7 +26,11 @@ npx wrangler d1 create betfriends
 
 Recopier le `database_id` affiché dans `wrangler.toml` : la valeur actuelle (`00000000-0000-0000-0000-000000000000`) est un **placeholder à remplacer**, de même que `ALLOWED_ORIGIN` (`https://<user>.github.io`).
 
-Appliquer les deux migrations (`migrations/0001_init.sql` et `migrations/0002_session_excluded_matches.sql`, appliquées dans l'ordre) :
+Appliquer les migrations, dans l'ordre :
+
+- `migrations/0001_init.sql` : schéma initial ;
+- `migrations/0002_session_excluded_matches.sql` : matchs exclus d'une session clôturée manuellement ;
+- `migrations/0003_kickoff_iso.sql` : normalise les `kickoff_utc` existants au format `toISOString` (`2026-08-14T15:00:00.000Z`) ; sans effet sur une base neuve, à appliquer avant le redéploiement sur une base déjà peuplée.
 
 ```powershell
 npx wrangler d1 migrations apply betfriends --remote

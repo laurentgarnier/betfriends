@@ -207,10 +207,13 @@ export async function syncMatches(env: Env, code: string, season: number, opts?:
         logStmts.push(logStatement(db, job, false, `statut inconnu « ${m.status} » match ${m.id}`));
         continue;
       }
-      if (m.homeTeam?.id == null || m.awayTeam?.id == null || m.matchday == null) {
-        logStmts.push(logStatement(db, job, false, `match ${m.id} incomplet (clubs ou journée inconnus)`));
+      const kickoffMs = Date.parse(m.utcDate);
+      if (m.homeTeam?.id == null || m.awayTeam?.id == null || m.matchday == null || Number.isNaN(kickoffMs)) {
+        logStmts.push(logStatement(db, job, false, `match ${m.id} incomplet (clubs, journée ou date inconnus)`));
         continue;
       }
+      // format unique en base (toISOString) : les comparaisons de chaînes en SQL restent exactes
+      const kickoff = new Date(kickoffMs).toISOString();
       for (const t of [m.homeTeam, m.awayTeam]) {
         if (!seenTeams.has(t.id!)) {
           seenTeams.add(t.id!);
@@ -230,7 +233,7 @@ export async function syncMatches(env: Env, code: string, season: number, opts?:
                                     home_score, away_score, score_source, updated_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
-            .bind(m.id, code, season, m.matchday, m.utcDate, m.homeTeam.id, m.awayTeam.id, status,
+            .bind(m.id, code, season, m.matchday, kickoff, m.homeTeam.id, m.awayTeam.id, status,
               hasScore ? fh : null, hasScore ? fa : null, hasScore ? "football-data" : null, now),
         );
         continue;
@@ -258,7 +261,7 @@ export async function syncMatches(env: Env, code: string, season: number, opts?:
       }
 
       const scoreOrStatusChanged = newStatus !== ex.status || home !== ex.home_score || away !== ex.away_score;
-      if (!scoreOrStatusChanged && m.utcDate === ex.kickoff_utc && m.matchday === ex.matchday && source === ex.score_source) continue;
+      if (!scoreOrStatusChanged && kickoff === ex.kickoff_utc && m.matchday === ex.matchday && source === ex.score_source) continue;
       matchStmts.push(
         db
           .prepare(
@@ -271,7 +274,7 @@ export async function syncMatches(env: Env, code: string, season: number, opts?:
                     updated_at = ?7
               WHERE id = ?8`,
           )
-          .bind(m.matchday, m.utcDate, newStatus, home, away, source, now, m.id),
+          .bind(m.matchday, kickoff, newStatus, home, away, source, now, m.id),
       );
       if (scoreOrStatusChanged) changed.push(m.id);
     }
