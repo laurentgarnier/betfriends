@@ -133,6 +133,8 @@ erDiagram
     sessions ||--o{ match_points : "calcule"
     users ||--o{ match_points : "marque"
     matches ||--o{ match_points : "rapporte"
+    sessions ||--o{ session_excluded_matches : "exclut"
+    matches ||--o{ session_excluded_matches : "exclu"
 
     users {
         int id PK
@@ -206,6 +208,10 @@ erDiagram
         int id PK
         int user_id
     }
+    session_excluded_matches {
+        int session_id PK
+        int match_id PK
+    }
 ```
 
 Détail complet :
@@ -274,7 +280,7 @@ CREATE TABLE matches (
   odds_home REAL, odds_draw REAL, odds_away REAL,
   odds_source TEXT,                         -- 'api' | 'maison' | 'admin'
   odds_updated_at TEXT,
-  admin_locked INTEGER NOT NULL DEFAULT 0,  -- 1 = score/cotes corrigés à la main, plus écrasés par les synchros
+  admin_locked INTEGER NOT NULL DEFAULT 0,  -- OBSOLÈTE (plus lu ni écrit) : voir score_source / odds_source = 'admin'
   updated_at TEXT NOT NULL
 );
 CREATE INDEX idx_matches_comp_md ON matches(competition_code, season, matchday);
@@ -342,7 +348,28 @@ CREATE TABLE sync_log (
   id INTEGER PRIMARY KEY, job TEXT NOT NULL, started_at TEXT NOT NULL,
   ok INTEGER NOT NULL, detail TEXT
 );
+
+-- Migration 0002 : matchs non terminés à la clôture manuelle d'une session ; ils ne comptent plus jamais pour elle (§6.2, point 7)
+CREATE TABLE session_excluded_matches (
+  session_id INTEGER NOT NULL REFERENCES sessions(id),
+  match_id INTEGER NOT NULL REFERENCES matches(id),
+  PRIMARY KEY (session_id, match_id)
+);
 ```
+
+Migrations (`backend/migrations/`, appliquées dans l'ordre) :
+
+| Fichier | Contenu |
+|---|---|
+| `0001_init.sql` | Schéma initial ci-dessus (hors `session_excluded_matches`). |
+| `0002_session_excluded_matches.sql` | Table `session_excluded_matches`. |
+| `0003_kickoff_iso.sql` | Normalise `matches.kickoff_utc` au format `toISOString` (`YYYY-MM-DDTHH:MM:SS.sssZ`) ; les synchros écrivent désormais toujours ce format, ce qui rend exactes les comparaisons de chaînes en SQL. |
+
+Corrections admin (`PATCH /admin/matches/{id}`) :
+- Score ou statut corrigé → `score_source = 'admin'` : les synchros SportAPI et football-data n'écrivent plus le score ni le statut de ce match (football-data met toujours à jour horaire et journée).
+- Cotes corrigées → `odds_source = 'admin'` : The Odds API et les cotes maison n'écrivent plus les cotes de ce match.
+- Les deux sont indépendants : corriger les cotes n'arrête pas le direct, corriger le score n'arrête pas les cotes.
+- `matches.admin_locked` est **obsolète** : la colonne reste (pas de migration destructive) mais n'est plus lue ni écrite.
 
 ## 6. Règles de calcul (implémentation)
 
@@ -392,7 +419,7 @@ Calculés pour chaque parieur **membre de la session au coup d'envoi** (`joined_
 6. `provisional = 1` tant que le match n'est pas `FINISHED`.
 7. Match `CANCELLED` ou `AWARDED` (sur tapis vert) → 0 point pour tous, et les X2 posés dessus sont rendus (supprimés de `x2_uses`). Idem pour les matchs reportés non joués d'une session clôturée manuellement (pour cette session seulement).
 8. Un X2 exige un prono existant ; `DELETE /predictions/{match_id}` supprime aussi les X2 de ce match (toutes sessions).
-- Recalcul : à chaque changement de score d'un match, toutes les lignes `match_points` de ce match sont recalculées (toutes sessions concernées), dans une transaction D1 (`batch`).
+- Recalcul : à chaque changement de score d'un match, toutes les lignes `match_points` de ce match sont recalculées (toutes sessions concernées), dans une transaction D1 (`batch`). Les synchros recalculent tous les matchs modifiés d'une exécution ensemble (`recomputeMatches` : deux lectures et un `batch`, quel que soit le nombre de matchs) et écrivent leurs lignes `sync_log` dans un `batch`, pour rester sous la limite de requêtes D1 par invocation (50 sur l'offre gratuite).
 
 ### 6.3 Classements
 - Général de session : somme des `total` par parieur. Départage : nombre de `exact_ok`, puis nombre de `outcome_ok`, puis égalité (même rang).
@@ -400,7 +427,8 @@ Calculés pour chaque parieur **membre de la session au coup d'envoi** (`joined_
 - « Live » : même calcul incluant les lignes `provisional = 1` ; sinon seules les lignes définitives comptent.
 - Évolution du rang : rang général « après la journée N » = classement calculé sur les matchs des journées ≤ N, à la volée (un match reporté joué plus tard est donc compté dans sa journée d'origine).
 - Les parieurs partis restent dans les classements avec leurs points (drapeau `left`).
-- Fin de session automatique : `closed_at` renseigné par la tâche quotidienne quand tous les matchs de `[start, end]` sont `FINISHED`, `CANCELLED` ou `AWARDED`.
+- Fin de session automatique : `closed_at` renseigné par la tâche quotidienne quand chaque journée de `[start, end]` a au moins un match importé et que tous ces matchs sont `FINISHED`, `CANCELLED` ou `AWARDED`.
+- Prochaine journée (`GET /sessions/{id}` → `nextMatchday`, journée par défaut de `GET /competitions/{code}/matches`) : journée du premier match (`kickoff_utc`, puis `id`) `SCHEDULED` ou `LIVE` (dans la plage de la session) ; à défaut la dernière journée (`end_matchday`, ou la plus grande journée du championnat). Un match reporté ne la bloque pas.
 
 ### 6.4 Statuts de match normalisés
 `SCHEDULED` (à venir) · `LIVE` (en cours, `live_minute` renseignée) · `FINISHED` · `POSTPONED` · `SUSPENDED` · `CANCELLED` · `AWARDED`.
@@ -445,15 +473,15 @@ Base : `https://betfriends-api.<compte>.workers.dev`. JSON en entrée et en sort
 | `GET /live` | joueur | Matchs en cours ou du jour pour mes sessions, avec mes points provisoires (appelé toutes les 60 s par le frontend pendant le direct ; réponse servie depuis D1, aucun appel externe). |
 | `POST /admin/users` | admin | `{phone, password?}` → crée (mot de passe généré si absent, renvoyé **une seule fois**). |
 | `POST /admin/users/{id}/reset-password` | admin | Nouveau mot de passe provisoire (renvoyé une fois), révoque les jetons, clôt les demandes. |
-| `PATCH /admin/users/{id}` | admin | Activer / désactiver (désactiver = `left_at = now` dans toutes ses sessions + révocation des jetons). |
+| `PATCH /admin/users/{id}` | admin | Activer / désactiver (désactiver = `left_at = now` dans toutes ses sessions + révocation des jetons). Se désactiver soi-même → `409 self_deactivation`. |
 | `GET /admin/users` | admin | Liste des comptes : `[{id, phone, pseudo, role, active, mustChangePassword, sessionCount}]` (`sessionCount` = sessions dont il est membre actif, `left_at` nul). |
 | `GET /admin/reset-requests` | admin | Demandes en attente. |
 | `GET /admin/sessions` | admin | Liste des sessions : `[{id, name, competitionCode, season, startMatchday, endMatchday, stake, x2PerPlayer, status, memberCount, inviteCode}]` (`status` : `upcoming` / `running` / `closed` ; `memberCount` = membres actifs). |
 | `GET /admin/sessions/{id}/members` | admin | Membres (partis compris) : `[{userId, phone, pseudo, joinedAt, leftAt, neverLoggedIn}]` (`neverLoggedIn` = `must_change_password = 1`). |
 | `POST /admin/sessions` · `PATCH /admin/sessions/{id}` | admin | Création / modification (enjeu modifiable avant le début). Active la synchro de la compétition. |
 | `POST /admin/sessions/{id}/close` | admin | Clôture manuelle (matchs reportés non joués = annulés pour la session). |
-| `POST /admin/sessions/{id}/members` · `DELETE …/members/{user_id}` | admin | Ajout / retrait (retrait = `left_at = now`). |
-| `PATCH /admin/matches/{id}` | admin | Correction score / cotes → `admin_locked = 1` + recalcul. |
+| `POST /admin/sessions/{id}/members` · `DELETE …/members/{user_id}` | admin | Ajout / retrait (retrait = `left_at = now`). Réintégration d'un membre retiré : `joined_at = now`, `left_at = NULL`. |
+| `PATCH /admin/matches/{id}` | admin | `{homeScore?, awayScore?, status?, odds?: {home, draw, away}}` → `score_source = 'admin'` (score / statut) et/ou `odds_source = 'admin'` (cotes), puis recalcul (§5). Aucun de ces champs → `400 empty_patch`. |
 | `GET /admin/teams/mapping` · `PATCH /admin/teams/{id}` | admin | Correspondances SportAPI / Odds API. |
 | `POST /admin/sync/{job}` | admin | Lance une synchro à la main. |
 | `GET /admin/export/{table}.csv` | admin | Export CSV. |
@@ -507,7 +535,7 @@ sequenceDiagram
 
 | Cron (UTC) | Tâche |
 |---|---|
-| `*/5 * * * *` | **Direct** : s'il existe un match non terminé avec `kickoff_utc ∈ [now − 2 h 30, now + 5 min]`, appel SportAPI `fixtures/date/{jour}` (et la veille si minuit est franchi), mise à jour scores/statuts, recalcul des points des matchs modifiés. Sinon : aucune requête externe. |
+| `*/5 * * * *` | **Direct** : s'il existe un match non terminé, d'une compétition utilisée par une session non clôturée et dont le score n'a pas été corrigé par l'admin, avec `kickoff_utc ∈ [now − 2 h 30, now + 5 min]`, appel SportAPI `fixtures/date/{jour}` (et la veille si minuit est franchi), mise à jour scores/statuts, recalcul des points des matchs modifiés. Sinon : aucune requête externe. |
 | `0 4 * * *` | **Référentiel** : pour chaque compétition active, football-data `matches` (saison entière) + `standings` ; contrôle des scores finaux (écart → `sync_log` + alerte dans l'admin) ; détection reports/horaires. |
 | `30 4 * * *` | **Cotes** : The Odds API pour chaque compétition active ; puis cotes maison pour les matchs des 48 h sans cote API. |
 | `0 * * * *` | **Classement + cotes avant créneau** : classement football-data des compétitions ayant eu un match terminé dans l'heure ; cotes API si un match commence dans l'heure suivante et que les dernières cotes ont plus de 6 h. |
