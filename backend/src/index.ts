@@ -3,6 +3,8 @@ import { cors } from "hono/cors";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { AuthUser, Env } from "./env";
 import { ApiError, errorBody } from "./lib/http";
+import { authRoutes, bootstrapRoutes } from "./routes/auth";
+import { meRoutes } from "./routes/me";
 
 export const app = new Hono<{ Bindings: Env; Variables: { user: AuthUser } }>();
 
@@ -25,6 +27,11 @@ app.onError((err, c) => {
 app.notFound((c) => c.json(errorBody("not_found", "Route introuvable"), 404));
 
 app.get("/health", (c) => c.json({ ok: true }));
+
+// bootstrap public, monté avant tout futur routeur /admin protégé
+app.route("/admin/bootstrap", bootstrapRoutes);
+app.route("/auth", authRoutes);
+app.route("/me", meRoutes);
 
 export default {
   fetch: app.fetch,

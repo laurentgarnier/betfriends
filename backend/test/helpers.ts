@@ -7,6 +7,22 @@ export function api(path: string, init: RequestInit = {}, token?: string): Promi
   return SELF.fetch("https://api.test" + path, { ...init, headers });
 }
 
+export async function loginAs(phone: string, password: string): Promise<string> {
+  const res = await api("/auth/login", { method: "POST", body: JSON.stringify({ phone, password }) });
+  if (res.status !== 200) throw new Error(`login failed: ${res.status}`);
+  return ((await res.json()) as { token: string }).token;
+}
+
+export async function createAdmin(): Promise<string> {
+  const res = await api("/admin/bootstrap", {
+    method: "POST",
+    body: JSON.stringify({ phone: "+33600000001", password: "adminpass" }),
+    headers: { "X-Bootstrap-Secret": "boot" },
+  });
+  if (res.status !== 201 && res.status !== 409) throw new Error(`bootstrap failed: ${res.status}`);
+  return loginAs("+33600000001", "adminpass");
+}
+
 export function nowPlus(minutes: number): string {
   return new Date(Date.now() + minutes * 60000).toISOString();
 }
