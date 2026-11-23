@@ -73,6 +73,8 @@ export async function syncLive(env: Env, now: Date, f?: Fetch): Promise<{ called
         `SELECT id, competition_code, season, kickoff_utc, home_team_id, away_team_id, status, live_minute, home_score, away_score
            FROM matches
           WHERE kickoff_utc >= ? AND kickoff_utc <= ? AND score_source IS NOT 'admin'
+            AND EXISTS (SELECT 1 FROM sessions s WHERE s.closed_at IS NULL
+                           AND s.competition_code = matches.competition_code AND s.season = matches.season)
             AND status NOT IN ('FINISHED', 'CANCELLED', 'AWARDED', 'POSTPONED')`,
       )
       .bind(new Date(liveFrom - 60000).toISOString(), new Date(to + 60000).toISOString())

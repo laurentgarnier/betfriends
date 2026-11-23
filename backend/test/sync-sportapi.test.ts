@@ -80,6 +80,16 @@ describe("direct SportAPI", () => {
     await seed(season, OM, OL, minus(now, 60), { adminScore: true }); // score corrigé par l'admin
     await seed(season, OL, PSG, minus(now, 400), { status: "LIVE" }); // LIVE mais commencé il y a plus de 6 h
     await seed(season, OM, ASM, minus(now, 200)); // SCHEDULED au-delà de 2 h 30 : hors fenêtre
+    await seed(season - 1, PSG, OL, minus(now, 60)); // saison sans session
+    // compétition dont la seule session est clôturée
+    await env.DB.prepare(
+      `INSERT INTO sessions (name, competition_code, season, start_matchday, end_matchday, stake, invite_code, created_at, closed_at)
+       VALUES ('Finie', 'PL', ?, 1, 2, 'x', 'closedpl', ?, ?)`,
+    ).bind(season, minus(now, 9000), minus(now, 100)).run();
+    await env.DB.prepare(
+      `INSERT INTO matches (id, competition_code, season, matchday, kickoff_utc, home_team_id, away_team_id, status, updated_at)
+       VALUES (?, 'PL', ?, 1, ?, ?, ?, 'SCHEDULED', ?)`,
+    ).bind(++nextId, season, minus(now, 60), OL, ASM, minus(now, 60)).run();
     const fake = fakeFetch();
     expect(await syncLive(env, now, fake)).toEqual({ called: false, updated: 0 });
     expect(fake.calls).toHaveLength(0);
