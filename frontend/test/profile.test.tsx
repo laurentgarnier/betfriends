@@ -55,7 +55,7 @@ function open(me: Me) {
 
 it("affiche les sessions avec le rang", async () => {
   open(baseMe());
-  await screen.findByText("Les potes");
+  await screen.findByText("Les potes", { selector: ".row-title" }); // l'en-tête affiche aussi le nom
   await screen.findByText("3e");
   expect(screen.getByText(/J1 → J10/)).toBeTruthy();
 });
@@ -101,7 +101,7 @@ it("ne plus suivre de club envoie { team_id: null }", async () => {
 
 it("pas d'entrée admin pour un joueur", async () => {
   open(baseMe());
-  await screen.findByText("Les potes");
+  await screen.findByText("Les potes", { selector: ".row-title" }); // l'en-tête affiche aussi le nom
   expect(screen.queryByText("Espace admin")).toBeNull();
 });
 

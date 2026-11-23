@@ -12,38 +12,67 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 16px;
+  height: var(--header-h);
+  padding: 6px 14px;
   background: var(--header);
   color: var(--header-text);
 }
 .session-pick {
   font: inherit;
-  font-weight: 700;
   color: inherit;
   background: transparent;
   border: 0;
-  padding: 4px 0;
+  padding: 0;
   min-width: 0;
   display: flex;
-  gap: 4px;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
 }
 button.session-pick {
   cursor: pointer;
+}
+.session-comp {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  font-size: 17px;
+  font-weight: 800;
 }
 .session-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.icon-btn {
-  font: inherit;
-  font-size: 1.2rem;
-  background: transparent;
+.session-caret {
+  color: var(--accent);
+}
+.avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
   border: 0;
-  color: inherit;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
   cursor: pointer;
-  padding: 4px 8px;
 }
 .content {
   flex: 1;
@@ -62,6 +91,7 @@ button.session-pick {
   width: 100%;
   max-width: 480px;
   display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
   background: var(--card);
   border-top: 1px solid var(--border);
   z-index: 10;
@@ -87,7 +117,7 @@ button.session-pick {
 }
 .tab.active {
   color: var(--accent);
-  font-weight: 700;
+  font-weight: 800;
 }
 .crest {
   border-radius: 50%;
@@ -149,7 +179,7 @@ button.session-pick {
   gap: 8px;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 14px;
   background: var(--card);
   color: var(--text);
   cursor: pointer;

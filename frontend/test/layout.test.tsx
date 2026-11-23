@@ -48,31 +48,33 @@ function open(sessions: MeSession[], hash = "#/pronos") {
 
 it("sélecteur masqué avec une seule session", async () => {
   open([S1]);
-  await screen.findByText("Ligue 1 · Les potes");
+  await screen.findByText("Les potes", { selector: ".session-label" });
+  expect(screen.getByText("Ligue 1", { selector: ".session-comp" })).toBeTruthy();
   expect(screen.queryByText("▾", { exact: false })).toBeNull();
-  expect(screen.getByRole("button", { name: "Profil" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Profil" }).textContent).toBe("ZI"); // initiales du pseudo
 });
 
 it("sélecteur visible avec deux sessions ; le choix est persisté", async () => {
   localStorage.setItem("bf.session", "1");
   open([S1, S2, S3]);
-  fireEvent.click(await screen.findByText("Ligue 1 · Les potes", { exact: false }));
+  fireEvent.click(await screen.findByText("Les potes", { selector: ".session-label" }));
+  expect(screen.getByText("▾")).toBeTruthy();
   expect(screen.queryByText("PL · Ancienne")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "PL · Bureau" }));
-  await screen.findByText("PL · Bureau", { selector: ".session-label" });
+  await screen.findByText("Bureau", { selector: ".session-label" });
   expect(localStorage.getItem("bf.session")).toBe("2");
   expect(screen.getByText("PL")).toBeTruthy(); // onglet « Ligue » = nom court
 });
 
 it("sans choix persisté : la session la plus récente (id le plus grand)", async () => {
   open([S1, S2]);
-  await screen.findByText("PL · Bureau", { selector: ".session-label" });
+  await screen.findByText("Bureau", { selector: ".session-label" });
 });
 
 it("reprend la session persistée", async () => {
   localStorage.setItem("bf.session", "1");
   open([S1, S2]);
-  await screen.findByText("Ligue 1 · Les potes", { selector: ".session-label" });
+  await screen.findByText("Les potes", { selector: ".session-label" });
 });
 
 it("utilise le code d'invitation mémorisé", async () => {
@@ -80,7 +82,7 @@ it("utilise le code d'invitation mémorisé", async () => {
   sessionStorage.setItem("bf.join", "ABC");
   handlers["GET /join/ABC"] = () => json(200, { id: 1, name: "Les potes", competitionCode: "FL1", stake: "" });
   open([S1, S2]);
-  await screen.findByText("Ligue 1 · Les potes", { selector: ".session-label" });
+  await screen.findByText("Les potes", { selector: ".session-label" });
   expect(sessionStorage.getItem("bf.join")).toBeNull();
 });
 
@@ -123,7 +125,7 @@ it("l'invitation l'emporte sur la session persistée et est persistée", async (
   sessionStorage.setItem("bf.join", "ABC");
   handlers["GET /join/ABC"] = () => json(200, { id: 2, name: "Bureau", competitionCode: "PL", stake: "" });
   open([S1, S2]);
-  await label("PL · Bureau");
+  await label("Bureau");
   expect(localStorage.getItem("bf.session")).toBe("2");
   expect(sessionStorage.getItem("bf.join")).toBeNull();
 });
@@ -132,7 +134,7 @@ it("invitation en échec : la session persistée reste, le code est retiré", as
   localStorage.setItem("bf.session", "2");
   sessionStorage.setItem("bf.join", "BAD");
   open([S1, S2]);
-  await label("PL · Bureau");
+  await label("Bureau");
   await waitFor(() => expect(sessionStorage.getItem("bf.join")).toBeNull());
   expect(localStorage.getItem("bf.session")).toBe("2");
 });
@@ -141,14 +143,14 @@ it("invitation sans session correspondante : retombe sur la plus récente", asyn
   sessionStorage.setItem("bf.join", "ABC");
   handlers["GET /join/ABC"] = () => json(200, { id: 9, name: "Inconnue", competitionCode: "SA", stake: "" });
   open([S1, S2]);
-  await label("PL · Bureau");
+  await label("Bureau");
   await waitFor(() => expect(sessionStorage.getItem("bf.join")).toBeNull());
 });
 
 it("session persistée quittée : la plus récente des sessions actives", async () => {
   localStorage.setItem("bf.session", "3");
   open([S1, S2, S3]);
-  await label("PL · Bureau");
+  await label("Bureau");
 });
 
 it("localStorage indisponible : l'app s'affiche avec la session la plus récente", async () => {
@@ -160,10 +162,10 @@ it("localStorage indisponible : l'app s'affiche avec la session la plus récente
     throw new Error("denied");
   });
   open([S1, S2]);
-  await label("PL · Bureau");
-  fireEvent.click(screen.getByText("PL · Bureau", { exact: false }));
+  await label("Bureau");
+  fireEvent.click(screen.getByText("Bureau", { selector: ".session-label" }));
   fireEvent.click(screen.getByRole("button", { name: "Ligue 1 · Les potes" }));
-  await label("Ligue 1 · Les potes");
+  await label("Les potes");
   vi.restoreAllMocks();
 });
 
@@ -174,5 +176,5 @@ it("Continuer sur une invitation (connecté) sélectionne la session rejointe", 
   fireEvent.click(await screen.findByRole("button", { name: "Continuer" }));
   await waitFor(() => expect(location.hash).toBe("#/pronos"));
   expect(localStorage.getItem("bf.session")).toBe("2");
-  await label("PL · Bureau");
+  await label("Bureau");
 });

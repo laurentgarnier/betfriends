@@ -46,6 +46,10 @@
   }
 }
 
+:root {
+  --header-h: 56px;
+}
+
 * {
   box-sizing: border-box;
 }

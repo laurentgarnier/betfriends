@@ -52,3 +52,9 @@ export function maskPhone(e164: string): string {
 export function formatPoints(n: number): string {
   return new Intl.NumberFormat("fr-FR").format(n).replace(/ /g, " ");
 }
+
+/** Initiales de l'avatar : les deux premières lettres (ou chiffres) du pseudo, en majuscules. */
+export function initials(pseudo: string | null | undefined): string {
+  const chars = Array.from(pseudo ?? "").filter((c) => /[\p{L}\p{N}]/u.test(c));
+  return chars.length ? chars.slice(0, 2).join("").toLocaleUpperCase("fr-FR") : "?";
+}

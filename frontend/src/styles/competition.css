@@ -1,5 +1,5 @@
 /* Compétition (journées, classement) et fiche club */
-.fx-list { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.fx-list { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
 .fx-row {
   display: grid; grid-template-columns: 1fr 76px 1fr; align-items: center; gap: 4px;
   padding: 10px 8px; border-bottom: 1px solid var(--border); border-left: 3px solid transparent;
@@ -25,7 +25,7 @@
 .fx-time { font-weight: 700; color: var(--text); }
 .fx-postponed { font-weight: 700; font-size: 0.75rem; color: var(--muted); letter-spacing: 0.04em; }
 
-.standings { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 12px; font-size: 0.85rem; }
+.standings { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 14px; font-size: 0.85rem; }
 .standings th { font-size: 0.7rem; color: var(--muted); font-weight: 600; padding: 6px 4px; text-align: center; }
 .standings td { padding: 7px 4px; text-align: center; border-top: 1px solid var(--border); }
 .standings .st-club { text-align: left; max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -52,7 +52,7 @@
 .zone-europe { background: #f59e0b; }
 .zone-relegation { background: var(--danger); }
 
-.club-head { display: flex; align-items: center; gap: 14px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+.club-head { display: flex; align-items: center; gap: 14px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
 .club-id { min-width: 0; }
 .club-id h1 { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; }
 .club-id p { margin: 2px 0 6px; }
@@ -65,7 +65,7 @@
 .club-venue { color: var(--muted); font-size: 0.85rem; }
 .club-opp { font: inherit; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .club-opp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.club-list { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+.club-list { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
 .club-item { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .club-item:last-child { border-bottom: 0; }
 .club-score, .club-when { margin-left: auto; white-space: nowrap; }

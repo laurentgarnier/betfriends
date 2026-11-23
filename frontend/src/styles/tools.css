@@ -1,7 +1,7 @@
 .admin-warn {
   margin: 0;
   padding: 10px;
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--bg);
   border: 1px solid var(--danger);
   font-size: 0.9rem;
@@ -11,7 +11,7 @@
   font: inherit;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--bg);
   color: var(--text);
   width: 100%;

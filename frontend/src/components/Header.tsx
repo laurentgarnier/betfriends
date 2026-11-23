@@ -1,27 +1,40 @@
 import { useState } from "preact/hooks";
-import { leagueShort } from "../lib/leagues";
+import { useAuth } from "../lib/auth";
+import { initials } from "../lib/format";
+import { leagueName, leagueShort } from "../lib/leagues";
 import { navigate } from "../lib/router";
 import { useSelectedSession } from "../lib/session";
 import { Sheet } from "./Sheet";
 
 export function Header() {
+  const { me } = useAuth();
   const { session, sessions, select } = useSelectedSession();
   const [open, setOpen] = useState(false);
-  const label = session ? `${leagueShort(session.competitionCode)} · ${session.name}` : "BetFriends";
   const multi = sessions.length > 1;
+  const title = (
+    <>
+      <span class="session-comp">{session ? leagueName(session.competitionCode) : ""}</span>
+      <span class="session-line">
+        <span class="session-label">{session ? session.name : "BetFriends"}</span>
+        {multi && (
+          <span class="session-caret" aria-hidden="true">
+            ▾
+          </span>
+        )}
+      </span>
+    </>
+  );
   return (
     <header class="app-header">
       {multi ? (
         <button type="button" class="session-pick" onClick={() => setOpen(true)}>
-          <span class="session-label">{label}</span> ▾
+          {title}
         </button>
       ) : (
-        <span class="session-pick static">
-          <span class="session-label">{label}</span>
-        </span>
+        <span class="session-pick static">{title}</span>
       )}
-      <button type="button" class="icon-btn" aria-label="Profil" onClick={() => navigate("/profile")}>
-        👤
+      <button type="button" class="avatar" aria-label="Profil" onClick={() => navigate("/profile")}>
+        <span aria-hidden="true">{initials(me?.pseudo)}</span>
       </button>
       <Sheet open={open} onClose={() => setOpen(false)}>
         <h2>Mes sessions</h2>

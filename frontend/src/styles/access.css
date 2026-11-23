@@ -8,7 +8,7 @@
 .card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 16px;
 }
 .form {
@@ -32,7 +32,7 @@
   font-size: 1rem;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--bg);
   color: var(--text);
 }
@@ -49,7 +49,7 @@
   font-weight: 700;
   padding: 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--accent-btn);
   color: var(--on-accent);
   cursor: pointer;
@@ -75,7 +75,7 @@
   background: var(--accent-soft);
   color: var(--accent-soft-text);
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 9px;
   overflow-wrap: anywhere;
 }
 .clubs {
@@ -108,7 +108,7 @@
   background: var(--text);
   color: var(--bg);
   padding: 10px 16px;
-  border-radius: 8px;
+  border-radius: 9px;
   max-width: 440px;
 }
 .toast.error {

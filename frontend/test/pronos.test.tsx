@@ -255,7 +255,7 @@ it("compteurs de pronos et de X2", async () => {
   handlers["GET /sessions/1/matchdays/14"] = () => json(200, view(nine));
   open();
   await screen.findByText("Journée 14 · 6/9 pronos");
-  expect(screen.getByText("X2 : 2/3")).toBeTruthy();
+  expect(screen.getByText("X2 2/3")).toBeTruthy(); // pastille or de la barre de journée
 });
 
 it("navigation entre journées via ‹ › et ?matchday=", async () => {

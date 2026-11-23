@@ -118,7 +118,9 @@ function PronosBody({ session }: { session: MeSession }) {
           ‹
         </button>
         <span class="md-title">{data ? `Journée ${md} · ${data.predictedCount}/${data.matches.length} pronos` : `Journée ${md}`}</span>
-        <span class="md-x2">{x2Left !== undefined && x2Total !== undefined ? `X2 : ${x2Left}/${x2Total}` : ""}</span>
+        {x2Left !== undefined && x2Total !== undefined && (
+          <span class="md-x2">{`X2 ${x2Left}/${x2Total}`}</span>
+        )}
         <button
           type="button"
           class="md-nav"
