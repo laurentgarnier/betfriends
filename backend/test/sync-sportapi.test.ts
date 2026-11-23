@@ -40,13 +40,13 @@ async function seedTeams() {
 }
 
 let nextId = 7000;
-async function seed(season: number, home: number, away: number, kickoff: string, extra: { status?: string; locked?: boolean } = {}) {
+async function seed(season: number, home: number, away: number, kickoff: string, extra: { status?: string; adminScore?: boolean } = {}) {
   const id = ++nextId;
   await env.DB.prepare(
-    `INSERT INTO matches (id, competition_code, season, matchday, kickoff_utc, home_team_id, away_team_id, status, admin_locked, updated_at)
+    `INSERT INTO matches (id, competition_code, season, matchday, kickoff_utc, home_team_id, away_team_id, status, score_source, updated_at)
      VALUES (?, 'FL1', ?, 1, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(id, season, kickoff, home, away, extra.status ?? "SCHEDULED", extra.locked ? 1 : 0, kickoff)
+    .bind(id, season, kickoff, home, away, extra.status ?? "SCHEDULED", extra.adminScore ? "admin" : null, kickoff)
     .run();
   return id;
 }
@@ -77,7 +77,7 @@ describe("direct SportAPI", () => {
     await seed(season, PSG, OM, minus(now, 200)); // commencé il y a plus de 2 h 30
     await seed(season, OL, ASM, minus(now, -30)); // dans 30 min
     await seed(season, ASM, PSG, minus(now, 60), { status: "FINISHED" });
-    await seed(season, OM, OL, minus(now, 60), { locked: true });
+    await seed(season, OM, OL, minus(now, 60), { adminScore: true }); // score corrigé par l'admin
     await seed(season, OL, PSG, minus(now, 400), { status: "LIVE" }); // LIVE mais commencé il y a plus de 6 h
     await seed(season, OM, ASM, minus(now, 200)); // SCHEDULED au-delà de 2 h 30 : hors fenêtre
     const fake = fakeFetch();
@@ -234,6 +234,32 @@ describe("direct SportAPI", () => {
     expect((await syncLive(env, now, fake)).updated).toBe(0);
     expect((await matchRow(id))!.status).toBe("SCHEDULED");
     expect((await logs()).some((l) => l.job === "live" && l.ok === 0 && l.detail?.includes("Abandoned"))).toBe(true);
+  });
+
+  it("cotes corrigées par l'admin : le direct SportAPI continue et les points sont calculés", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 63);
+    const s = await createSession(admin, 1, 10, "Autre");
+    const alice = await addMember(admin, s.id, "0611111111", "alice");
+    const id = await seed(season, PSG, OM, kickoff);
+    await pred(alice.id, id, 2, 1);
+    expect((await send("PATCH", `/admin/matches/${id}`, { odds: { home: 1.5, draw: 4, away: 6 } }, admin)).status).toBe(200);
+    expect(await syncLive(env, now, fakeFetch({ kickoff }))).toEqual({ called: true, updated: 1 });
+    expect(await matchRow(id)).toMatchObject({ status: "LIVE", home_score: 2, away_score: 1, score_source: "sportapi" });
+    const pts = await pointsOf(id);
+    expect(pts).toHaveLength(1);
+    expect(pts[0]).toMatchObject({ exact_ok: 1, base_points: 15, provisional: 1 });
+  });
+
+  it("score corrigé par l'admin : SportAPI ne l'écrase plus, les autres matchs sont suivis", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 63);
+    const fixed = await seed(season, PSG, OM, kickoff);
+    const other = await seed(season, OL, ASM, kickoff);
+    expect((await send("PATCH", `/admin/matches/${fixed}`, { homeScore: 0, awayScore: 0, status: "LIVE" }, admin)).status).toBe(200);
+    expect(await syncLive(env, now, fakeFetch({ kickoff }))).toEqual({ called: true, updated: 1 });
+    expect(await matchRow(fixed)).toMatchObject({ status: "LIVE", home_score: 0, away_score: 0, score_source: "admin" });
+    expect(await matchRow(other)).toMatchObject({ status: "LIVE", score_source: "sportapi" });
   });
 
   it("500 fixtures leurres + 9 matchs en fenêtre : résultat correct, normalisations bornées", async () => {

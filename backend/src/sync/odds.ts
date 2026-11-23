@@ -18,7 +18,7 @@ type OddsEvent = {
   bookmakers?: { key?: string; markets?: { key: string; outcomes?: OddsOutcome[] }[] }[];
 };
 type Candidate = { id: number; name: string; names: string[]; odds_name: string | null };
-type MatchRow = { id: number; kickoff_utc: string; home_team_id: number; away_team_id: number; admin_locked: number };
+type MatchRow = { id: number; kickoff_utc: string; home_team_id: number; away_team_id: number; odds_source: string | null };
 
 const errorDetail = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const round2 = (x: number) => Math.round(x * 100) / 100;
@@ -106,7 +106,7 @@ async function applyEvents(db: D1Database, job: string, code: string, season: nu
   );
   const matches = (
     await db
-      .prepare("SELECT id, kickoff_utc, home_team_id, away_team_id, admin_locked FROM matches WHERE competition_code = ? AND season = ?")
+      .prepare("SELECT id, kickoff_utc, home_team_id, away_team_id, odds_source FROM matches WHERE competition_code = ? AND season = ?")
       .bind(code, season)
       .all<MatchRow>()
   ).results;
@@ -148,12 +148,12 @@ async function applyEvents(db: D1Database, job: string, code: string, season: nu
     }
 
     const avg = averageOdds(ev);
-    if (!avg || m.admin_locked !== 0 || Date.parse(m.kickoff_utc) <= now.getTime()) continue;
+    if (!avg || m.odds_source === "admin" || Date.parse(m.kickoff_utc) <= now.getTime()) continue;
     stmts.push(
       db
         .prepare(
           `UPDATE matches SET odds_home = ?, odds_draw = ?, odds_away = ?, odds_source = 'api', odds_updated_at = ?
-            WHERE id = ? AND admin_locked = 0 AND julianday(kickoff_utc) > julianday(?)`,
+            WHERE id = ? AND odds_source IS NOT 'admin' AND julianday(kickoff_utc) > julianday(?)`,
         )
         .bind(avg.home, avg.draw, avg.away, t, m.id, t),
     );
@@ -173,7 +173,7 @@ async function applyFallback(db: D1Database, code: string, season: number, stand
     await db
       .prepare(
         `SELECT id, kickoff_utc, home_team_id, away_team_id FROM matches
-          WHERE competition_code = ? AND season = ? AND odds_home IS NULL AND admin_locked = 0
+          WHERE competition_code = ? AND season = ? AND odds_home IS NULL AND odds_source IS NOT 'admin'
             AND kickoff_utc >= ? AND kickoff_utc <= ?`,
       )
       .bind(code, season, new Date(from - 60000).toISOString(), new Date(to + 60000).toISOString())
@@ -224,7 +224,7 @@ async function applyFallback(db: D1Database, code: string, season: number, stand
     return db
       .prepare(
         `UPDATE matches SET odds_home = ?, odds_draw = ?, odds_away = ?, odds_source = 'maison', odds_updated_at = ?
-          WHERE id = ? AND admin_locked = 0 AND odds_home IS NULL AND julianday(kickoff_utc) > julianday(?)`,
+          WHERE id = ? AND odds_source IS NOT 'admin' AND odds_home IS NULL AND julianday(kickoff_utc) > julianday(?)`,
       )
       .bind(o.home, o.draw, o.away, t, m.id, t);
   });

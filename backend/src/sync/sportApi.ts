@@ -72,7 +72,7 @@ export async function syncLive(env: Env, now: Date, f?: Fetch): Promise<{ called
       .prepare(
         `SELECT id, competition_code, season, kickoff_utc, home_team_id, away_team_id, status, live_minute, home_score, away_score
            FROM matches
-          WHERE kickoff_utc >= ? AND kickoff_utc <= ? AND admin_locked = 0
+          WHERE kickoff_utc >= ? AND kickoff_utc <= ? AND score_source IS NOT 'admin'
             AND status NOT IN ('FINISHED', 'CANCELLED', 'AWARDED', 'POSTPONED')`,
       )
       .bind(new Date(liveFrom - 60000).toISOString(), new Date(to + 60000).toISOString())
@@ -198,7 +198,7 @@ async function applyFixtures(db: D1Database, window: WindowMatch[], allFixtures:
         .prepare(
           `UPDATE matches SET status = ?, live_minute = ?, home_score = ?, away_score = ?, sportapi_fixture_id = ?,
                               score_source = 'sportapi', updated_at = ?
-            WHERE id = ? AND admin_locked = 0`,
+            WHERE id = ? AND score_source IS NOT 'admin'`,
         )
         .bind(status, minute, home, away, String(fx.id), t, m.id),
     );

@@ -36,13 +36,16 @@ async function seedTeams() {
 }
 
 let nextId = 9000;
-async function seed(season: number, home: number, away: number, kickoff: string, extra: { status?: string; locked?: boolean; hs?: number; as?: number } = {}) {
+async function seed(season: number, home: number, away: number, kickoff: string, extra: { status?: string; adminOdds?: boolean; adminScore?: boolean; hs?: number; as?: number } = {}) {
   const id = ++nextId;
   await env.DB.prepare(
-    `INSERT INTO matches (id, competition_code, season, matchday, kickoff_utc, home_team_id, away_team_id, status, home_score, away_score, admin_locked, updated_at)
-     VALUES (?, 'FL1', ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO matches (id, competition_code, season, matchday, kickoff_utc, home_team_id, away_team_id, status, home_score, away_score,
+                          score_source, odds_home, odds_draw, odds_away, odds_source, updated_at)
+     VALUES (?, 'FL1', ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(id, season, kickoff, home, away, extra.status ?? "SCHEDULED", extra.hs ?? null, extra.as ?? null, extra.locked ? 1 : 0, kickoff)
+    .bind(id, season, kickoff, home, away, extra.status ?? "SCHEDULED", extra.hs ?? null, extra.as ?? null,
+      extra.adminScore ? "admin" : null,
+      extra.adminOdds ? 1.9 : null, extra.adminOdds ? 3.1 : null, extra.adminOdds ? 4 : null, extra.adminOdds ? "admin" : null, kickoff)
     .run();
   return id;
 }
@@ -91,13 +94,13 @@ describe("cotes", () => {
     expect((await oddsOf(id))!.odds_home).toBeNull();
   });
 
-  it("match déjà commencé ou verrouillé admin : cote inchangée", async () => {
+  it("match déjà commencé ou cotes corrigées par l'admin : cote inchangée", async () => {
     const now = new Date();
     const past = plus(now, -1);
     const started = await seed(season, PSG, OM, past);
     await env.DB.prepare("UPDATE matches SET odds_home = 1.5, odds_draw = 4, odds_away = 6, odds_source = 'api' WHERE id = ?").bind(started).run();
     const ko = plus(now, 100);
-    const locked = await seed(season, OL, ASM, ko, { locked: true });
+    const locked = await seed(season, OL, ASM, ko, { adminOdds: true });
     const fake = fakeFetch({
       mutate: (e) => {
         e[0].commence_time = past;
@@ -106,7 +109,15 @@ describe("cotes", () => {
     });
     expect(await syncOdds(env, "FL1", now, fake)).toEqual({ updated: 0, fallback: 0 });
     expect(await oddsOf(started)).toMatchObject({ odds_home: 1.5, odds_draw: 4, odds_away: 6 });
-    expect((await oddsOf(locked))!.odds_home).toBeNull();
+    expect(await oddsOf(locked)).toMatchObject({ odds_home: 1.9, odds_draw: 3.1, odds_away: 4, odds_source: "admin" });
+  });
+
+  it("score corrigé par l'admin : les cotes API sont toujours importées", async () => {
+    const now = new Date();
+    const ko = plus(now, 100);
+    const id = await seed(season, PSG, OM, ko, { adminScore: true });
+    expect(await syncOdds(env, "FL1", now, fakeFetch({ commence: ko }))).toEqual({ updated: 1, fallback: 0 });
+    expect(await oddsOf(id)).toMatchObject({ odds_home: 2.1, odds_source: "api" });
   });
 
   it("match à 30 h sans cote API → cote maison ; à 72 h → rien", async () => {

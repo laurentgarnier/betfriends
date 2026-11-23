@@ -247,6 +247,9 @@ function parseOdd(v: unknown): number {
 adminRoutes.patch("/matches/:id", async (c) => {
   const id = paramId(c.req.param("id"));
   const body = await readJson(c.req.raw);
+  if (!["homeScore", "awayScore", "status", "odds"].some((k) => body[k] !== undefined)) {
+    throw bad("empty_patch", "Aucun champ à corriger (homeScore, awayScore, status, odds)");
+  }
   const homeScore = body.homeScore !== undefined ? parseInteger(body.homeScore, "score", 0, 20) : undefined;
   const awayScore = body.awayScore !== undefined ? parseInteger(body.awayScore, "score", 0, 20) : undefined;
   if (body.status !== undefined && (typeof body.status !== "string" || !MATCH_STATUSES.has(body.status))) {
@@ -263,10 +266,11 @@ adminRoutes.patch("/matches/:id", async (c) => {
   const exists = await db.prepare("SELECT id FROM matches WHERE id = ?").bind(id).first();
   if (!exists) throw new ApiError(404, "not_found", "Match inconnu");
   const t = now();
-  const scoresGiven = homeScore !== undefined || awayScore !== undefined;
+  // score ou statut corrigé : score_source = 'admin' (les synchros n'y touchent plus) ; cotes : odds_source = 'admin'
+  const scoresGiven = homeScore !== undefined || awayScore !== undefined || status !== undefined;
   await db
     .prepare(
-      `UPDATE matches SET admin_locked = 1, updated_at = ?1,
+      `UPDATE matches SET updated_at = ?1,
               home_score = COALESCE(?2, home_score), away_score = COALESCE(?3, away_score),
               score_source = CASE WHEN ?4 THEN 'admin' ELSE score_source END,
               status = COALESCE(?5, status),

@@ -36,7 +36,7 @@ describe("calcul des points", () => {
     const r = await score(admin, m, 2, 1);
     expect(r.status).toBe(200);
     const body = await json(r);
-    expect(body).toMatchObject({ id: m, homeScore: 2, awayScore: 1, status: "FINISHED", adminLocked: 1, scoreSource: "admin" });
+    expect(body).toMatchObject({ id: m, homeScore: 2, awayScore: 1, status: "FINISHED", scoreSource: "admin" });
     const rows = await pointsOf(m);
     expect(rows.map((x) => x.total)).toEqual([82, 41, 21, 0]);
     expect(rows[0]).toMatchObject({
@@ -129,10 +129,15 @@ describe("calcul des points", () => {
     ]) {
       expect((await send("PATCH", `/admin/matches/${m}`, body, admin)).status).toBe(400);
     }
+    for (const body of [{}, { foo: 1 }, { admin_locked: 1 }]) {
+      const empty = await send("PATCH", `/admin/matches/${m}`, body, admin);
+      expect(empty.status).toBe(400);
+      expect((await json(empty)).error.code).toBe("empty_patch");
+    }
     expect((await send("PATCH", "/admin/matches/999999", { homeScore: 1 }, admin)).status).toBe(404);
     expect((await send("PATCH", `/admin/matches/${m}`, { homeScore: 1 }, members[0].token)).status).toBe(403);
     const r = await json(await send("PATCH", `/admin/matches/${m}`, { odds: { home: 1.5, draw: 3.5, away: 6 } }, admin));
-    expect(r).toMatchObject({ oddsHome: 1.5, oddsDraw: 3.5, oddsAway: 6, oddsSource: "admin", adminLocked: 1, scoreSource: null });
+    expect(r).toMatchObject({ oddsHome: 1.5, oddsDraw: 3.5, oddsAway: 6, oddsSource: "admin", scoreSource: null, adminLocked: 0 });
   });
 
   it("clôture manuelle : match reporté non joué ignoré pour la session", async () => {

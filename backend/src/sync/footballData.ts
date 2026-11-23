@@ -168,11 +168,11 @@ type ExistingMatch = {
   home_score: number | null;
   away_score: number | null;
   score_source: string | null;
-  admin_locked: number;
 };
 
 /**
- * Calendrier, statuts et scores finaux. Ne touche jamais aux matchs admin_locked. Le score football-data
+ * Calendrier, statuts et scores finaux. Score et statut corrigés par l'admin (score_source = 'admin') conservés,
+ * horaire et journée toujours mis à jour. Le score football-data
  * (retardé) ne remplace pas un score final SportAPI : en cas d'écart, alerte dans sync_log.
  * Recalcule les points des matchs dont le score ou le statut a changé.
  */
@@ -185,7 +185,7 @@ export async function syncMatches(env: Env, code: string, season: number, opts?:
       (
         await db
           .prepare(
-            `SELECT id, status, kickoff_utc, matchday, home_score, away_score, score_source, admin_locked
+            `SELECT id, status, kickoff_utc, matchday, home_score, away_score, score_source
                FROM matches WHERE id IN (SELECT value FROM json_each(?))`,
           )
           .bind(JSON.stringify(matches.map((m) => m.id)))
@@ -234,13 +234,14 @@ export async function syncMatches(env: Env, code: string, season: number, opts?:
         );
         continue;
       }
-      if (ex.admin_locked) continue;
-
       let newStatus = status;
       let home = ex.home_score;
       let away = ex.away_score;
       let source = ex.score_source;
-      if (ex.score_source === "sportapi" && ex.status === "FINISHED") {
+      if (ex.score_source === "admin") {
+        // score / statut corrigés par l'admin : seuls l'horaire et la journée suivent football-data
+        newStatus = ex.status;
+      } else if (ex.score_source === "sportapi" && ex.status === "FINISHED") {
         // score final SportAPI : football-data (retardé) ne sert que de contrôle
         newStatus = ex.status;
         if (status === "FINISHED" && hasScore && (fh !== ex.home_score || fa !== ex.away_score)) {
@@ -260,8 +261,14 @@ export async function syncMatches(env: Env, code: string, season: number, opts?:
       matchStmts.push(
         db
           .prepare(
-            `UPDATE matches SET matchday = ?, kickoff_utc = ?, status = ?, home_score = ?, away_score = ?, score_source = ?, updated_at = ?
-              WHERE id = ? AND admin_locked = 0`,
+            // une correction admin arrivée entre la lecture et l'écriture garde son score et son statut
+            `UPDATE matches SET matchday = ?1, kickoff_utc = ?2,
+                    status = CASE WHEN score_source IS 'admin' THEN status ELSE ?3 END,
+                    home_score = CASE WHEN score_source IS 'admin' THEN home_score ELSE ?4 END,
+                    away_score = CASE WHEN score_source IS 'admin' THEN away_score ELSE ?5 END,
+                    score_source = CASE WHEN score_source IS 'admin' THEN score_source ELSE ?6 END,
+                    updated_at = ?7
+              WHERE id = ?8`,
           )
           .bind(m.matchday, m.utcDate, newStatus, home, away, source, now, m.id),
       );

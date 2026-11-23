@@ -6,7 +6,7 @@ import matchesFixture from "./fixtures/football-data-matches.json";
 import standingsFixture from "./fixtures/football-data-standings.json";
 import teamsFixture from "./fixtures/football-data-teams.json";
 import { createAdmin, nowPlus } from "./helpers";
-import { addMember, createSession, pointsOf, pred, resetDb } from "./game";
+import { addMember, createSession, pointsOf, pred, resetDb, send } from "./game";
 
 type FdMatch = (typeof matchesFixture.matches)[number] & { status: string; score: { fullTime: { home: number | null; away: number | null } } };
 
@@ -157,15 +157,36 @@ describe("synchro football-data.org", () => {
     expect([q.get("season"), q.get("dateFrom"), q.get("dateTo"), q.get("matchday")]).toEqual(["2026", "2026-08-20", "2026-08-24", "2"]);
   });
 
-  it("match admin_locked jamais écrasé", async () => {
+  it("score corrigé par l'admin : score et statut conservés, horaire et journée mis à jour", async () => {
     await ensureCompetition(env, "FL1", fakeFetch());
-    await env.DB.prepare("UPDATE matches SET admin_locked = 1, home_score = 5, away_score = 4, score_source = 'admin' WHERE id = 544001").run();
+    await env.DB.prepare("UPDATE matches SET home_score = 5, away_score = 4, score_source = 'admin' WHERE id = 544001").run();
     await syncMatches(env, "FL1", 2026, undefined, fakeFetch({
-      mutate: (ms) => { ms[0].utcDate = "2026-08-14T20:00:00Z"; ms[0].score.fullTime = { home: 0, away: 0 }; },
+      mutate: (ms) => {
+        ms[0].utcDate = "2026-08-14T20:00:00Z";
+        ms[0].matchday = 3;
+        ms[0].status = "POSTPONED";
+        ms[0].score.fullTime = { home: 0, away: 0 };
+      },
     }));
     expect(await matchRow(544001)).toMatchObject({
-      kickoff_utc: "2026-08-14T15:00:00Z", home_score: 5, away_score: 4, score_source: "admin", status: "FINISHED",
+      kickoff_utc: "2026-08-14T20:00:00Z", matchday: 3, home_score: 5, away_score: 4, score_source: "admin", status: "FINISHED",
     });
+  });
+
+  it("cotes corrigées par l'admin : le score football-data est toujours importé", async () => {
+    const admin = await createAdmin();
+    const { id: sid } = await withGlobalFetch(fakeFetch(), () => createSession(admin));
+    const alice = await addMember(admin, sid, "0610000000", "alice");
+    await pred(alice.id, 544010, 2, 1);
+    const patched = await send("PATCH", "/admin/matches/544010", { odds: { home: 1.5, draw: 4, away: 6 } }, admin);
+    expect(patched.status).toBe(200);
+    await syncMatches(env, "FL1", 2026, undefined, fakeFetch({
+      mutate: (ms) => { ms[9].utcDate = nowPlus(-120); ms[9].status = "FINISHED"; ms[9].score.fullTime = { home: 2, away: 1 }; },
+    }));
+    expect(await matchRow(544010)).toMatchObject({ status: "FINISHED", home_score: 2, away_score: 1, score_source: "football-data" });
+    const rows = await pointsOf(544010);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ exact_ok: 1, base_points: 15, provisional: 0 });
   });
 
   it("passage à FINISHED → match_points calculés", async () => {
