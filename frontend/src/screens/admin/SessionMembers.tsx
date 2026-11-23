@@ -24,6 +24,7 @@ export function SessionMembers({ id }: { id: number }) {
   const [phone, setPhone] = useState("");
   const [stake, setStake] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [addError, setAddError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const link = session ? inviteLink(session.inviteCode) : "";
@@ -57,16 +58,22 @@ export function SessionMembers({ id }: { id: number }) {
     }
   };
 
-  const add = (ev: Event) => {
+  const add = async (ev: Event) => {
     ev.preventDefault();
-    void run(async () => {
+    setBusy(true);
+    setAddError(null);
+    try {
       const r = await api<AddMemberResponse>("POST", `/admin/sessions/${id}/members`, { phone: phone.trim() });
       setAdding(false);
       setPhone("");
       setVolet({ phone: r.phone, password: r.password, message: message(r.password) });
       members.reload();
       sessions.reload();
-    });
+    } catch (e) {
+      setAddError(errText(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const reset = (m: AdminMember) => {
@@ -128,13 +135,13 @@ export function SessionMembers({ id }: { id: number }) {
               {m.leftAt && <span class="admin-tag">parti</span>}
               <div class="muted">{maskPhone(m.phone)}</div>
             </div>
-            <button type="button" class="admin-more" aria-label="Actions" onClick={() => setMenu(m)}>
+            <button type="button" class="admin-more" aria-label="Actions" disabled={!session} onClick={() => setMenu(m)}>
               ⋯
             </button>
           </li>
         ))}
       </ul>
-      <button type="button" class="btn" onClick={() => setAdding(true)}>
+      <button type="button" class="btn" disabled={!session} onClick={() => { setAddError(null); setAdding(true); }}>
         + Ajouter un parieur
       </button>
 
@@ -178,8 +185,9 @@ export function SessionMembers({ id }: { id: number }) {
           <h2>Ajouter un parieur</h2>
           <label>
             Numéro de téléphone
-            <input type="tel" value={phone} onInput={(ev) => setPhone((ev.target as HTMLInputElement).value)} />
+            <input type="tel" value={phone} onInput={(ev) => { setPhone((ev.target as HTMLInputElement).value); setAddError(null); }} />
           </label>
+          {addError && <p class="form-error">{addError}</p>}
           <button type="submit" class="btn" disabled={busy || phone.trim() === ""}>
             Ajouter
           </button>

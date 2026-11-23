@@ -190,3 +190,16 @@ it("demandes : réinitialiser ouvre le volet", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Réinitialiser" }));
   await screen.findByText("Rst77");
 });
+
+it("ajout : une erreur s'affiche dans le volet resté ouvert", async () => {
+  members();
+  handlers["POST /admin/sessions/5/members"] = () => json(400, { error: { code: "invalid_phone", message: "Numéro invalide" } });
+  open("#/admin/sessions/5");
+  await screen.findByText("Zed");
+  fireEvent.click(screen.getByRole("button", { name: "+ Ajouter un parieur" }));
+  fireEvent.input(await screen.findByLabelText("Numéro de téléphone"), { target: { value: "12" } });
+  fireEvent.click(screen.getByRole("button", { name: "Ajouter" }));
+  const err = await screen.findByText("Numéro invalide");
+  expect(err.closest('[role="dialog"]')).toBeTruthy();
+  expect(screen.getByLabelText("Numéro de téléphone")).toBeTruthy();
+});
