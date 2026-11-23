@@ -467,9 +467,9 @@ Base : `https://betfriends-api.<compte>.workers.dev`. JSON en entrée et en sort
 | `PUT /sessions/{id}/x2/{match_id}` / `DELETE` | membre | Pose / retire un X2. |
 | `GET /sessions/{id}/ranking?matchday=&live=` | membre | Classement général ou de journée. |
 | `GET /sessions/{id}/stats/{user_id}` | membre | Statistiques d'un parieur (soi ou autre membre). Pour un autre membre, `x2.used` / `x2.left` ne comptent que les X2 posés sur des matchs déjà commencés (un X2 à venir n'est pas révélé). |
-| `GET /competitions/{code}/matches?matchday=` | joueur | Calendrier / résultats. |
+| `GET /competitions/{code}/matches?matchday=` | joueur | Calendrier / résultats (chaque match porte sa journée, `matchday`). |
 | `GET /competitions/{code}/standings` | joueur | Classement du championnat. |
-| `GET /teams/{id}` | joueur | Fiche club : résultats, calendrier, rang. |
+| `GET /teams/{id}` | joueur | Fiche club : résultats, calendrier, rang (les matchs `next` / `last` portent leur journée, `matchday`). |
 | `GET /live` | joueur | Matchs en cours ou du jour pour mes sessions, avec mes points provisoires (appelé toutes les 60 s par le frontend pendant le direct ; réponse servie depuis D1, aucun appel externe). |
 | `POST /admin/users` | admin | `{phone, password?}` → crée (mot de passe généré si absent, renvoyé **une seule fois**). |
 | `POST /admin/users/{id}/reset-password` | admin | Nouveau mot de passe provisoire (renvoyé une fois), révoque les jetons, clôt les demandes. |

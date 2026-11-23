@@ -12,6 +12,7 @@ type MatchRow = {
   kickoff_utc: string;
   status: string;
   live_minute: string | null;
+  matchday: number | null;
   home_score: number | null;
   away_score: number | null;
   h_id: number;
@@ -37,7 +38,7 @@ type StandingEntry = {
   goalDifference: number;
 };
 
-const MATCH_SELECT = `SELECT m.id, m.kickoff_utc, m.status, m.live_minute, m.home_score, m.away_score,
+const MATCH_SELECT = `SELECT m.id, m.kickoff_utc, m.status, m.live_minute, m.matchday, m.home_score, m.away_score,
          h.id AS h_id, h.name AS h_name, h.short_name AS h_short, h.crest_url AS h_crest,
          a.id AS a_id, a.name AS a_name, a.short_name AS a_short, a.crest_url AS a_crest
     FROM matches m
@@ -49,6 +50,7 @@ const toMatch = (r: MatchRow) => ({
   kickoffUtc: r.kickoff_utc,
   status: r.status,
   liveMinute: r.live_minute,
+  matchday: r.matchday,
   home: { id: r.h_id, name: r.h_name, shortName: r.h_short, crest: r.h_crest } satisfies Team,
   away: { id: r.a_id, name: r.a_name, shortName: r.a_short, crest: r.a_crest } satisfies Team,
   homeScore: r.home_score,

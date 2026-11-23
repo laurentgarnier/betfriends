@@ -26,7 +26,7 @@ describe("GET /competitions/:code/matches", () => {
     const body = await json(r);
     expect(body.matchday).toBe(2);
     expect(body.matches).toHaveLength(1);
-    expect(body.matches[0]).toMatchObject({ status: "SCHEDULED", liveMinute: null, homeScore: null, awayScore: null });
+    expect(body.matches[0]).toMatchObject({ matchday: 2, status: "SCHEDULED", liveMinute: null, homeScore: null, awayScore: null });
     expect(body.matches[0].home).toEqual({ id: 1, name: "Equipe 1", shortName: "E1", crest: null });
     expect(body.matches[0].away.id).toBe(3);
     const r3 = await json(await get("/competitions/FL1/matches?matchday=1"));
@@ -151,6 +151,8 @@ describe("GET /teams/:id", () => {
     expect(body.last.map((m: { id: number }) => m.id)).toEqual([past[5], past[4], past[3], past[2], past[1]]);
     expect(body.next.map((m: { id: number }) => m.id)).toEqual([live, f2, f1, f3]);
     expect(body.next[0].status).toBe("LIVE");
+    expect(body.next[0].matchday).toBe(7);
+    expect(body.last[0].matchday).toBe(6);
   });
 
   it("position/points nuls sans classement; équipe inconnue -> 404", async () => {
