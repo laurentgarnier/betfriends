@@ -281,8 +281,9 @@ export function MatchRow({
 
   const odd = (k: Outcome, v: number | undefined) => (
     <li class={mine === k ? "mine" : undefined}>
-      <b>{k}</b>
-      {` · ${v === undefined ? "–" : `${v} pts`}`}
+      {/* l'issue sur la ligne de la forme, la cote en points dessous, sur la ligne des noms */}
+      <b class="odd-k">{k}</b>
+      <span class="odd-v">{v === undefined ? "–" : `${v} pts`}</span>
     </li>
   );
 

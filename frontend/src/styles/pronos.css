@@ -113,9 +113,9 @@
   color: var(--on-gold);
 }
 .x2-pill.slot {
-  background: transparent;
-  border: 2px dashed var(--gold-text);
-  color: var(--gold-text);
+  background: var(--gold-pale-bg);
+  border: 2px dashed var(--gold-pale);
+  color: var(--gold-pale-text);
 }
 button.x2-pill {
   cursor: pointer;
@@ -252,23 +252,36 @@ button.x2-pill {
 .lock {
   font-size: 10px;
 }
+/* cotes : 1 / N / 2 sur la ligne de la forme, valeurs dessous sur la ligne des noms */
 .odds {
   grid-column: 3;
-  grid-row: 3;
+  grid-row: 2 / 4;
+  align-self: stretch;
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   justify-content: center;
-  gap: 1px;
+  gap: 2px;
 }
 .odds li {
+  min-width: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
   font-size: 11px;
   letter-spacing: -0.2px;
   color: var(--muted);
   white-space: nowrap;
   border-radius: 7px;
-  padding: 3px 3px;
+  padding: 2px 3px;
+}
+.odd-k {
+  font-size: 11px;
+}
+.odd-v {
+  line-height: 17px;
 }
 .odds li.mine {
   background: var(--accent-soft);

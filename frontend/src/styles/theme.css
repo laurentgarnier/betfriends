@@ -18,7 +18,10 @@
   --danger: #ef4444;
   --gold: #f5b301;
   --on-gold: #1a1300;
-  --gold-text: #a16207; /* or lisible sur fond clair (pointillés et texte du X2 disponible) */
+  /* X2 disponible, pas encore activé : or pâle (fond, pointillés, texte) */
+  --gold-pale-bg: #fdf3cf;
+  --gold-pale: #e8c24a;
+  --gold-pale-text: #a97f0c;
   /* Seule exception au « pas de vert » : la symbolique de la victoire (forme, résultats). */
   --win: #16a34a;
   --on-win: #ffffff;
@@ -46,7 +49,9 @@
     --danger: #ef4444;
     --gold: #f5b301;
     --on-gold: #1a1300;
-    --gold-text: #f5b301;
+    --gold-pale-bg: #2a2310;
+    --gold-pale: #8f7531;
+    --gold-pale-text: #c9a94f;
     --win: #22c55e;
     --on-win: #0a0a0a;
     --admin-header: #111827;

@@ -116,7 +116,7 @@ it("affiche les cotes en points dans l'ordre 1 / N / 2", async () => {
   open();
   const odds = await screen.findByRole("list", { name: "Cotes Lens - Lyon" });
   const items = within(odds).getAllByRole("listitem").map((li) => li.textContent);
-  expect(items).toEqual(["1 · 21 pts", "N · 33 pts", "2 · 34 pts"]);
+  expect(items).toEqual(["121 pts", "N33 pts", "234 pts"]); // issue (ligne de la forme) + cote (ligne des noms)
   expect(screen.getByText("VENDREDI 27 NOVEMBRE")).toBeTruthy();
   expect(screen.getByText("SAMEDI 28 NOVEMBRE")).toBeTruthy();
   expect(screen.getByText("20:45")).toBeTruthy();
@@ -296,7 +296,8 @@ it("carte de match : blasons et cases en haut, noms et cotes dessous, X2 et heur
   expect(side.querySelector(".mr-time")!.textContent).toBe("20:45");
   expect(within(side).getByRole("button", { name: "Poser le X2" })).toBeTruthy();
   const items = within(odds).getAllByRole("listitem");
-  expect(items.map((li) => li.textContent)).toEqual(["1 · 21 pts", "N · 33 pts", "2 · 34 pts"]);
+  expect(items.map((li) => li.querySelector(".odd-k")!.textContent)).toEqual(["1", "N", "2"]);
+  expect(items.map((li) => li.querySelector(".odd-v")!.textContent)).toEqual(["21 pts", "33 pts", "34 pts"]);
   expect(items.map((li) => li.className)).toEqual(["mine", "", ""]);
 });
 
@@ -305,7 +306,7 @@ it("cotes sans points potentiels : tiret", async () => {
   handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([{ ...M10, potential: null }]));
   open();
   const odds = await screen.findByRole("list", { name: "Cotes Lens - Lyon" });
-  expect(within(odds).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["1 · –", "N · –", "2 · –"]);
+  expect(within(odds).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["1–", "N–", "2–"]);
 });
 
 it("match terminé : « Terminé » à la place de l'heure, score réel", async () => {
