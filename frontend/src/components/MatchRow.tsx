@@ -244,87 +244,109 @@ export function MatchRow({
   let joker;
   if (match.myX2) {
     joker = match.locked ? (
-      <span class="x2-band" title="X2">X2</span>
+      <span class="x2-pill placed" title="X2">
+        X2
+      </span>
     ) : (
-      <button type="button" class="x2-band" aria-label="Retirer le X2" onClick={() => toggleX2(false)}>
+      <button type="button" class="x2-pill placed" aria-label="Retirer le X2" onClick={() => toggleX2(false)}>
         X2
       </button>
     );
   } else if (!match.locked && x2Available) {
-    joker = <button type="button" class="x2-slot" aria-label="Poser le X2" onClick={() => toggleX2(true)} />;
+    joker = (
+      <button type="button" class="x2-pill slot" aria-label="Poser le X2" onClick={() => toggleX2(true)}>
+        X2
+      </button>
+    );
   } else {
-    joker = <span class="x2-none" />;
+    joker = <span class="x2-pill none" aria-hidden="true" />;
   }
 
   const odd = (k: Outcome, v: number | undefined) => (
     <li class={mine === k ? "mine" : undefined}>
-      <span class="odds-k">{k}</span>
-      <b>{v === undefined ? "–" : v}</b>
+      <b>{k}</b>
+      {` · ${v === undefined ? "–" : `${v} pts`}`}
     </li>
   );
 
+  const realScore =
+    match.homeScore === null || match.awayScore === null ? "–" : `${match.homeScore} – ${match.awayScore}`;
+
   return (
-    <li ref={rowRef} class={`match-row${fav ? " fav" : ""}${match.locked ? " locked" : ""}`} onFocusOut={onFocusOut}>
-      <div class="mr-joker">{joker}</div>
-      <div class="mr-time">
-        {live ? <span class="live-pill">{match.liveMinute ?? "direct"}</span> : <span>{formatTime(match.kickoffUtc)}</span>}
-        {match.locked && (
-          <span class="lock" aria-label="verrouillé">
-            🔒
-          </span>
-        )}
-        {fav && <span aria-hidden="true">⭐</span>}
-      </div>
-      <div class="mr-teams">
-        <div class="mr-team">
-          <Crest team={match.home} size={20} />
+    <li ref={rowRef} class={`match-row${fav ? " fav" : ""}${match.locked ? " locked" : ""}${live ? " live" : ""}`} onFocusOut={onFocusOut}>
+      <div class="mr-line">
+        <span class="mr-joker">{joker}</span>
+        <span class="mr-team home">
+          {fav && (
+            <span class="mr-fav" aria-hidden="true">
+              ⭐
+            </span>
+          )}
           <span class="mr-name">{match.home.shortName ?? match.home.name}</span>
-        </div>
-        <div class="mr-team">
-          <Crest team={match.away} size={20} />
+          <Crest team={match.home} size={22} />
+        </span>
+        <span class="mr-score">
+          {match.locked ? (
+            <b class="real-score">{realScore}</b>
+          ) : (
+            <>
+              <ScoreInput
+                label={`Score ${match.home.name}`}
+                value={home}
+                onChange={(v) => {
+                  values.current = { ...values.current, home: v };
+                  setHome(v);
+                }}
+              />
+              <span class="mr-dash" aria-hidden="true">
+                –
+              </span>
+              <ScoreInput
+                label={`Score ${match.away.name}`}
+                value={away}
+                onChange={(v) => {
+                  values.current = { ...values.current, away: v };
+                  setAway(v);
+                }}
+              />
+            </>
+          )}
+        </span>
+        <span class="mr-team away">
+          <Crest team={match.away} size={22} />
           <span class="mr-name">{match.away.shortName ?? match.away.name}</span>
-        </div>
+        </span>
       </div>
-      <div class="mr-scores">
-        {match.locked ? (
-          <>
-            <span class="real-score">{match.homeScore ?? "–"}</span>
-            <span class="real-score">{match.awayScore ?? "–"}</span>
-          </>
-        ) : (
-          <>
-            <ScoreInput
-              label={`Score ${match.home.name}`}
-              value={home}
-              onChange={(v) => {
-                values.current = { ...values.current, home: v };
-                setHome(v);
-              }}
-            />
-            <ScoreInput
-              label={`Score ${match.away.name}`}
-              value={away}
-              onChange={(v) => {
-                values.current = { ...values.current, away: v };
-                setAway(v);
-              }}
-            />
-          </>
-        )}
-      </div>
-      <div class="mr-side">
+      <div class="mr-sub">
+        <span class="mr-time">
+          {live ? (
+            <span class="live-pill">{match.liveMinute ?? "direct"}</span>
+          ) : match.status === "FINISHED" ? (
+            <span class="mr-finished">Terminé</span>
+          ) : (
+            <span>{formatTime(match.kickoffUtc)}</span>
+          )}
+        </span>
         {match.locked ? (
           <div class="mr-result">
-            {saved ? (
-              <>
-                <span>{`prono ${saved.home}-${saved.away}`}</span>
-                {match.myPoints && (
-                  <b class="mr-points">{`+${match.myPoints.total} pts${match.myPoints.provisional ? " provisoires" : ""}`}</b>
-                )}
-              </>
-            ) : (
-              <span class="muted">pas de prono</span>
-            )}
+            <span>
+              <span class="lock" aria-label="verrouillé">
+                🔒
+              </span>{" "}
+              {saved ? (
+                <>
+                  <span>{`Ton prono ${saved.home}-${saved.away}`}</span>
+                  {match.myPoints && (
+                    <>
+                      {" · "}
+                      <b class="mr-points">{`+${match.myPoints.total} pts${match.myPoints.provisional ? " provisoires" : ""}`}</b>
+                    </>
+                  )}
+                </>
+              ) : (
+                <span class="muted">pas de prono</span>
+              )}
+            </span>
             {match.others && (
               <button type="button" class="link-btn" onClick={() => setOthersOpen(true)}>
                 voir les pronos des autres

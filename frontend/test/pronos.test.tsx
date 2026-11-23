@@ -116,7 +116,7 @@ it("affiche les cotes en points dans l'ordre 1 / N / 2", async () => {
   open();
   const odds = await screen.findByRole("list", { name: "Cotes Lens - Lyon" });
   const items = within(odds).getAllByRole("listitem").map((li) => li.textContent);
-  expect(items).toEqual(["121", "N33", "234"]);
+  expect(items).toEqual(["1 · 21 pts", "N · 33 pts", "2 · 34 pts"]);
   expect(screen.getByText("VENDREDI 27 NOVEMBRE")).toBeTruthy();
   expect(screen.getByText("SAMEDI 28 NOVEMBRE")).toBeTruthy();
   expect(screen.getByText("20:45")).toBeTruthy();
@@ -239,7 +239,9 @@ it("match verrouillé : score réel, points et pronos des autres", async () => {
   await screen.findByText("63'");
   expect(screen.getByText("🔒", { exact: false })).toBeTruthy();
   expect(screen.queryByLabelText("Score PSG")).toBeNull();
-  expect(screen.getByText("prono 1-0")).toBeTruthy();
+  expect(screen.getByText("Ton prono 1-0")).toBeTruthy();
+  expect(screen.getByText("2 – 0").className).toContain("real-score");
+  expect(screen.getByText("2 – 0").closest(".match-row")!.className).toContain("live");
   expect(screen.getByText("+17 pts provisoires")).toBeTruthy();
   // pas d'emplacement X2 sur un match verrouillé
   expect(screen.getAllByRole("button", { name: "Poser le X2" }).length).toBe(1);
@@ -248,6 +250,86 @@ it("match verrouillé : score réel, points et pronos des autres", async () => {
   expect(within(sheet).getByText("Bob")).toBeTruthy();
   expect(within(sheet).getByText("3-1")).toBeTruthy();
   expect(within(sheet).getByText("—")).toBeTruthy();
+});
+
+it("ligne de match : cotes sous les cases, dans l'ordre 1 / N / 2, issue de mon prono en évidence", async () => {
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([{ ...M10, myPrediction: { home: 2, away: 1 } }]));
+  open();
+  const odds = await screen.findByRole("list", { name: "Cotes Lens - Lyon" });
+  const row = odds.closest(".match-row")!;
+  // ligne 1 : [X2] Lens [blason] [score] – [score] [blason] Lyon
+  const line = row.querySelector(".mr-line")!;
+  expect(line.querySelector(".mr-team.home .mr-name")!.textContent).toBe("Lens");
+  expect(line.querySelector(".mr-team.away .mr-name")!.textContent).toBe("Lyon");
+  expect(within(line as HTMLElement).getByLabelText("Score Lens")).toBeTruthy();
+  expect(within(line as HTMLElement).getByLabelText("Score Lyon")).toBeTruthy();
+  // ligne 2, sous les cases : l'heure puis les trois cotes
+  const sub = row.querySelector(".mr-sub")!;
+  expect(sub.contains(odds)).toBe(true);
+  expect(line.compareDocumentPosition(sub) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(sub.querySelector(".mr-time")!.textContent).toBe("20:45");
+  const items = within(odds).getAllByRole("listitem");
+  expect(items.map((li) => li.textContent)).toEqual(["1 · 21 pts", "N · 33 pts", "2 · 34 pts"]);
+  expect(items.map((li) => li.className)).toEqual(["mine", "", ""]);
+});
+
+it("cotes sans points potentiels : tiret", async () => {
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([{ ...M10, potential: null }]));
+  open();
+  const odds = await screen.findByRole("list", { name: "Cotes Lens - Lyon" });
+  expect(within(odds).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["1 · –", "N · –", "2 · –"]);
+});
+
+it("match terminé : « Terminé » à la place de l'heure, score réel", async () => {
+  const done: MatchdayMatch = { ...M11, status: "FINISHED", liveMinute: null, myPoints: { total: 34, provisional: false } };
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([done]));
+  open();
+  const t = await screen.findByText("Terminé");
+  const row = t.closest(".match-row")!;
+  expect(row.className).not.toContain("live");
+  expect(screen.queryByText("63'")).toBeNull();
+  expect(within(row as HTMLElement).getByText("2 – 0")).toBeTruthy();
+  expect(within(row as HTMLElement).getByText("+34 pts")).toBeTruthy();
+});
+
+it("match verrouillé sans score ni prono : tiret et « pas de prono »", async () => {
+  const started: MatchdayMatch = { ...M11, homeScore: null, awayScore: null, myPrediction: null, myPoints: undefined, others: undefined };
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([started]));
+  open();
+  await screen.findByText("pas de prono");
+  expect(document.querySelector(".real-score")!.textContent).toBe("–");
+});
+
+it("pastille X2 : posée, disponible, ou emplacement invisible (verrouillé sans X2)", async () => {
+  const placed: MatchdayMatch = { ...M10, id: 12, home: team(110, "Rennes"), away: team(111, "Brest"), myPrediction: { home: 1, away: 0 }, myX2: true };
+  const lockedX2: MatchdayMatch = { ...M11, id: 13, home: team(112, "Nice"), away: team(113, "Metz"), myX2: true };
+  // disponible : aucune autre pastille posée dans la journée
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([M10, M11]));
+  const { unmount } = open();
+  const slot = await screen.findByRole("button", { name: "Poser le X2" });
+  expect(slot.className).toContain("x2-pill slot");
+  expect(slot.textContent).toBe("X2");
+  // M11 (verrouillé, sans X2) : emplacement invisible de même largeur, pas de bouton
+  const psgRow = screen.getByText("PSG").closest(".match-row")!;
+  const none = psgRow.querySelector(".mr-joker .x2-pill.none")!;
+  expect(none).toBeTruthy();
+  expect(none.getAttribute("aria-hidden")).toBe("true");
+  expect(within(psgRow as HTMLElement).queryByRole("button", { name: /X2/ })).toBeNull();
+  unmount();
+
+  // posée : pastille or (bouton pour retirer) ; posée sur un match verrouillé : pastille simple
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([placed, lockedX2, M10]));
+  open();
+  const remove = await screen.findByRole("button", { name: "Retirer le X2" });
+  expect(remove.className).toContain("x2-pill placed");
+  expect(remove.textContent).toBe("X2");
+  const niceRow = screen.getByText("Nice").closest(".match-row")!;
+  const band = niceRow.querySelector(".x2-pill.placed")!;
+  expect(band.tagName).toBe("SPAN");
+  expect(band.textContent).toBe("X2");
+  // X2 déjà posé dans la journée : plus d'emplacement disponible ailleurs
+  expect(screen.queryByRole("button", { name: "Poser le X2" })).toBeNull();
+  expect(screen.getByText("Lens").closest(".match-row")!.querySelector(".x2-pill.none")).toBeTruthy();
 });
 
 it("compteurs de pronos et de X2", async () => {
