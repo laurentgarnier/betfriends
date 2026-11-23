@@ -1,0 +1,117 @@
+/* Écrans d'accès, formulaires communs et toasts */
+.access {
+  padding: 16px;
+}
+.access .brand {
+  padding: 24px 0;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.form h2,
+.form p {
+  margin: 0;
+}
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.form input {
+  font: inherit;
+  font-size: 1rem;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+.muted {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.form-error {
+  color: var(--danger);
+  font-size: 0.9rem;
+}
+.btn {
+  font: inherit;
+  font-weight: 700;
+  padding: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent-btn);
+  color: #1e1b3a;
+  cursor: pointer;
+}
+.btn.secondary {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--border);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.link {
+  color: var(--accent);
+  text-align: center;
+  font-size: 0.9rem;
+}
+.join-name {
+  overflow-wrap: anywhere;
+}
+.join-stake {
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+  padding: 10px 12px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.clubs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.club {
+  font: inherit;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.toasts {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 100;
+}
+.toast {
+  background: var(--header);
+  color: var(--header-text);
+  padding: 10px 16px;
+  border-radius: 8px;
+  max-width: 440px;
+}
+.toast.error {
+  background: var(--danger);
+  color: #fff;
+}

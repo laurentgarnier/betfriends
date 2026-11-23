@@ -65,6 +65,9 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
       window.dispatchEvent(new Event("bf:logout"));
     }
     const err = (data as { error?: { code?: string; message?: string } } | undefined)?.error;
+    if (res.status === 403 && err?.code === "must_change_password") {
+      window.dispatchEvent(new Event("bf:must-change"));
+    }
     throw new ApiError(res.status, err?.code ?? "http_" + res.status, err?.message ?? "Une erreur est survenue");
   }
   return data as T;
