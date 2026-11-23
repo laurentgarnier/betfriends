@@ -5,6 +5,7 @@ import { hashPassword, newToken, tempPassword } from "../lib/crypto";
 import { ApiError } from "../lib/http";
 import { normalizePhone } from "../lib/phone";
 import { requireAdmin } from "../middleware/auth";
+import { closeSession, recomputeMatch } from "../services/points";
 import { ensureCompetition } from "../sync/footballData";
 import { readJson } from "./me";
 import { sessionStatus, type SessionRow } from "./sessions";
@@ -213,6 +214,63 @@ adminRoutes.post("/sessions/:id/members", async (c) => {
     await db.prepare("UPDATE session_members SET left_at = NULL WHERE session_id = ? AND user_id = ?").bind(id, user.id).run();
   }
   return c.json({ userId: user.id, phone, created: password !== undefined, ...(password ? { password } : {}) }, status);
+});
+
+adminRoutes.post("/sessions/:id/close", async (c) => {
+  const id = paramId(c.req.param("id"));
+  const db = c.env.DB;
+  const s = await loadSession(db, id);
+  if (s.closed_at !== null) throw new ApiError(409, "session_closed", "La session est déjà clôturée");
+  await closeSession(db, id);
+  const u = await loadSession(db, id);
+  return c.json({ session: sessionJson(u, await sessionStatus(db, u)) });
+});
+
+const MATCH_STATUSES = new Set(["SCHEDULED", "LIVE", "FINISHED", "POSTPONED", "SUSPENDED", "CANCELLED", "AWARDED"]);
+const camel = (k: string) => k.replace(/_([a-z])/g, (_, ch: string) => ch.toUpperCase());
+
+function parseOdd(v: unknown): number {
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 1.01) throw bad("invalid_odds", "Cotes invalides (≥ 1,01)");
+  return v;
+}
+
+adminRoutes.patch("/matches/:id", async (c) => {
+  const id = paramId(c.req.param("id"));
+  const body = await readJson(c.req.raw);
+  const homeScore = body.homeScore !== undefined ? parseInteger(body.homeScore, "score", 0, 20) : undefined;
+  const awayScore = body.awayScore !== undefined ? parseInteger(body.awayScore, "score", 0, 20) : undefined;
+  if (body.status !== undefined && (typeof body.status !== "string" || !MATCH_STATUSES.has(body.status))) {
+    throw bad("invalid_status", "Statut invalide");
+  }
+  const status = body.status as string | undefined;
+  let odds: { home: number; draw: number; away: number } | undefined;
+  if (body.odds !== undefined) {
+    const o = body.odds as Record<string, unknown> | null;
+    if (typeof o !== "object" || o === null) throw bad("invalid_odds", "Cotes invalides (≥ 1,01)");
+    odds = { home: parseOdd(o.home), draw: parseOdd(o.draw), away: parseOdd(o.away) };
+  }
+  const db = c.env.DB;
+  const exists = await db.prepare("SELECT id FROM matches WHERE id = ?").bind(id).first();
+  if (!exists) throw new ApiError(404, "not_found", "Match inconnu");
+  const t = now();
+  const scoresGiven = homeScore !== undefined || awayScore !== undefined;
+  await db
+    .prepare(
+      `UPDATE matches SET admin_locked = 1, updated_at = ?1,
+              home_score = COALESCE(?2, home_score), away_score = COALESCE(?3, away_score),
+              score_source = CASE WHEN ?4 THEN 'admin' ELSE score_source END,
+              status = COALESCE(?5, status),
+              odds_home = COALESCE(?6, odds_home), odds_draw = COALESCE(?7, odds_draw), odds_away = COALESCE(?8, odds_away),
+              odds_source = CASE WHEN ?9 THEN 'admin' ELSE odds_source END,
+              odds_updated_at = CASE WHEN ?9 THEN ?1 ELSE odds_updated_at END
+        WHERE id = ?10`,
+    )
+    .bind(t, homeScore ?? null, awayScore ?? null, scoresGiven ? 1 : 0, status ?? null,
+      odds?.home ?? null, odds?.draw ?? null, odds?.away ?? null, odds ? 1 : 0, id)
+    .run();
+  await recomputeMatch(db, id);
+  const row = await db.prepare("SELECT * FROM matches WHERE id = ?").bind(id).first<Record<string, unknown>>();
+  return c.json(Object.fromEntries(Object.entries(row ?? {}).map(([k, v]) => [camel(k), v])));
 });
 
 adminRoutes.delete("/sessions/:id/members/:userId", async (c) => {

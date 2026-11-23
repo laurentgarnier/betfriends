@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AuthUser, Env } from "../env";
 import { ApiError } from "../lib/http";
 import { requireUser } from "../middleware/auth";
+import { sessionRanking, userStats } from "../services/standings";
 import { isLocked, loadMatch } from "./predictions";
 
 type AppEnv = { Bindings: Env; Variables: { user: AuthUser } };
@@ -154,6 +155,29 @@ sessionRoutes.delete("/:id/x2/:matchId", async (c) => {
     .bind(s.id, user.id, m.id)
     .run();
   return c.body(null, 204);
+});
+
+sessionRoutes.get("/:id/ranking", async (c) => {
+  const db = c.env.DB;
+  const s = await loadAccessibleSession(db, c.req.param("id"), c.var.user);
+  const rawMd = c.req.query("matchday");
+  let matchday: number | undefined;
+  if (rawMd !== undefined && rawMd !== "") {
+    matchday = Number(rawMd);
+    if (!Number.isInteger(matchday) || matchday < s.start_matchday || matchday > s.end_matchday) {
+      throw new ApiError(400, "invalid_matchday", "Journée hors de la session");
+    }
+  }
+  return c.json(await sessionRanking(db, s, { matchday, live: c.req.query("live") === "1" }));
+});
+
+sessionRoutes.get("/:id/stats/:userId", async (c) => {
+  const db = c.env.DB;
+  const s = await loadAccessibleSession(db, c.req.param("id"), c.var.user);
+  const userId = Number(c.req.param("userId"));
+  const stats = Number.isInteger(userId) ? await userStats(db, s, userId) : null;
+  if (!stats) throw new ApiError(404, "not_found", "Ce parieur ne fait pas partie de la session");
+  return c.json(stats);
 });
 
 type MatchdayRow = {
