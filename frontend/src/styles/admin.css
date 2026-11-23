@@ -58,7 +58,7 @@
   white-space: nowrap;
 }
 .admin-status.running {
-  color: var(--danger);
+  color: var(--accent);
   font-weight: 700;
 }
 .admin .btn {
