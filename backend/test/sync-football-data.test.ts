@@ -285,6 +285,19 @@ describe("synchro football-data.org", () => {
     expect(await count("SELECT COUNT(*) AS n FROM matches")).toBe(0);
   });
 
+  it("réponse HTTP 400 → le message de football-data est journalisé", async () => {
+    const f = (async () =>
+      new Response(JSON.stringify({ message: "Your API token is invalid.", errorCode: 400 }), {
+        status: 400,
+        statusText: "Bad Request",
+        headers: { "Content-Type": "application/json" },
+      })) as Fetch;
+    await syncStandings(env, "FL1", 2026, f);
+    const [row] = await logs();
+    expect(row.ok).toBe(0);
+    expect(row.detail).toBe("HTTP 400 Bad Request : Your API token is invalid.");
+  });
+
   it("statut inconnu → match ignoré et journalisé, les autres importés", async () => {
     await env.DB.prepare("INSERT INTO competitions (code, season, name) VALUES ('FL1', 2026, 'Ligue 1')").run();
     await syncMatches(env, "FL1", 2026, undefined, fakeFetch({ mutate: (ms) => { ms[9].status = "ABANDONED"; } }));

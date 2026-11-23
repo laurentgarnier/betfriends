@@ -37,8 +37,26 @@ type FdStandings = { standings: { type: string; table: FdStandingRow[] }[] };
 export type MatchesFilter = { dateFrom?: string; dateTo?: string; matchday?: number };
 
 export class FootballDataHttpError extends Error {
-  constructor(readonly status: number, statusText: string) {
-    super(`HTTP ${status} ${statusText}`.trim());
+  constructor(readonly status: number, statusText: string, detail?: string) {
+    super(`HTTP ${status} ${statusText}`.trim() + (detail ? ` : ${detail}` : ""));
+  }
+}
+
+/** Message d'erreur renvoyé par football-data ({ message }), tronqué ; absent si le corps n'est pas exploitable. */
+async function apiErrorMessage(res: Response): Promise<string | undefined> {
+  try {
+    const text = await res.text();
+    let message: unknown = text;
+    try {
+      message = (JSON.parse(text) as { message?: unknown }).message;
+    } catch {
+      // corps non JSON : on garde le texte brut
+    }
+    if (typeof message !== "string") return undefined;
+    const clean = message.replace(/\s+/g, " ").trim();
+    return clean ? clean.slice(0, 200) : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -48,10 +66,7 @@ export function footballData(token: string, f: Fetch = (input, init) => fetch(in
     const url = new URL(BASE_URL + path);
     for (const [k, v] of Object.entries(params)) if (v !== undefined) url.searchParams.set(k, String(v));
     const res = await f(url.toString(), { headers: { "X-Auth-Token": token } });
-    if (!res.ok) {
-      await res.body?.cancel();
-      throw new FootballDataHttpError(res.status, res.statusText);
-    }
+    if (!res.ok) throw new FootballDataHttpError(res.status, res.statusText, await apiErrorMessage(res));
     return (await res.json()) as T;
   }
   return {
