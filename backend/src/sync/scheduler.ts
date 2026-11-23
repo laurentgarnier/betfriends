@@ -27,14 +27,17 @@ export function referentielWindow(now: Date): { dateFrom: string; dateTo: string
   return { dateFrom: ymd(new Date(now.getTime() - 3 * DAY)), dateTo: ymd(new Date(now.getTime() + 14 * DAY)) };
 }
 
-/** Clôture les sessions dont tous les matchs (au moins un) sont terminés, annulés ou attribués. */
+/**
+ * Clôture les sessions dont toutes les journées sont importées (au moins un match par journée de la plage)
+ * et dont tous les matchs sont terminés, annulés ou attribués.
+ */
 export async function autoCloseSessions(db: D1Database): Promise<number[]> {
   const inRange = `m.competition_code = s.competition_code AND m.season = s.season AND m.matchday BETWEEN s.start_matchday AND s.end_matchday`;
   const r = await db
     .prepare(
       `SELECT s.id FROM sessions s
         WHERE s.closed_at IS NULL
-          AND EXISTS (SELECT 1 FROM matches m WHERE ${inRange})
+          AND (SELECT COUNT(DISTINCT m.matchday) FROM matches m WHERE ${inRange}) = s.end_matchday - s.start_matchday + 1
           AND NOT EXISTS (SELECT 1 FROM matches m WHERE ${inRange} AND m.status NOT IN ('FINISHED', 'CANCELLED', 'AWARDED'))
         ORDER BY s.id`,
     )

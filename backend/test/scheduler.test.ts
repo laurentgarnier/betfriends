@@ -136,6 +136,9 @@ describe("tâches planifiées", () => {
     const done = await insertSession("FL1", 2026, 1, 2);
     const open = await insertSession("FL1", 2026, 3, 3);
     const empty = await insertSession("FL1", 2026, 20, 21);
+    const partial = await insertSession("PL", 2026, 1, 3); // journées 1-2 terminées, journée 3 pas encore importée
+    await seedMatch({ competition: "PL", season: 2026, matchday: 1, kickoffUtc: nowPlus(-5000), home: 5, away: 6, status: "FINISHED" });
+    await seedMatch({ competition: "PL", season: 2026, matchday: 2, kickoffUtc: nowPlus(-4000), home: 5, away: 6, status: "FINISHED" });
     await seedMatch({ competition: "FL1", season: 2026, matchday: 1, kickoffUtc: nowPlus(-5000), home: 1, away: 2, status: "FINISHED" });
     await seedMatch({ competition: "FL1", season: 2026, matchday: 2, kickoffUtc: nowPlus(-4000), home: 3, away: 4, status: "CANCELLED" });
     await seedMatch({ competition: "FL1", season: 2026, matchday: 3, kickoffUtc: nowPlus(5000), home: 1, away: 2 });
@@ -145,6 +148,7 @@ describe("tâches planifiées", () => {
     expect(await closed(done)).not.toBeNull();
     expect(await closed(open)).toBeNull();
     expect(await closed(empty)).toBeNull();
+    expect(await closed(partial)).toBeNull();
   });
 
   it("30 4 : cotes pour les compétitions actives seulement", async () => {
