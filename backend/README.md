@@ -57,11 +57,19 @@ npx wrangler deploy
 
 ## Créer l'administrateur (bootstrap)
 
+PowerShell (Windows PowerShell 5.1 ou PowerShell 7) :
+
 ```powershell
-curl -X POST https://betfriends-api.<compte>.workers.dev/admin/bootstrap -H "X-Bootstrap-Secret: <secret>" -H "Content-Type: application/json" -d '{"phone":"+336...","password":"..."}'
+$body = @{ phone = "+336..."; password = "..." } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "https://betfriends-api.<compte>.workers.dev/admin/bootstrap" `
+  -Headers @{ "X-Bootstrap-Secret" = "<secret>" } -ContentType "application/json" -Body $body
 ```
 
 Puis, depuis l'admin : créer une session Ligue 1 (déclenche la première synchro) et vérifier la correspondance des clubs.
+
+### Après le premier déploiement
+
+- [ ] Mesurer le temps CPU des tâches planifiées avec `npx wrangler tail` (synchro horaire, cotes, synchro complète du dimanche, création de session / `ensureCompetition`). Si l'une approche la limite de l'offre gratuite (10 ms CPU), la découper par compétition ou par journée.
 
 ## Tâches planifiées
 
@@ -99,7 +107,8 @@ Tester une tâche planifiée :
 
 ```powershell
 npx wrangler dev --test-scheduled
-curl "http://localhost:8787/__scheduled?cron=*/5+*+*+*+*"
+# dans un autre terminal
+Invoke-RestMethod "http://localhost:8787/__scheduled?cron=*/5+*+*+*+*"
 ```
 
 Le frontend se lance avec `VITE_API_URL=http://localhost:8787`.
