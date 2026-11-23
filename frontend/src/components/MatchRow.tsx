@@ -71,6 +71,8 @@ export function MatchRow({
   // sortie pendant l'envoi est rejouée ensuite avec les dernières valeurs
   const chain = useRef<Promise<void> | null>(null);
   const pending = useRef(false);
+  // le prochain envoi part en keepalive (départ de la page : démontage, pagehide, onglet masqué)
+  const keepalive = useRef(false);
   const x2Busy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -115,7 +117,7 @@ export function MatchRow({
   }
 
   /** Un envoi. Renvoie false si le match est verrouillé (on ne rejoue plus). */
-  async function sendOnce(): Promise<boolean> {
+  async function sendOnce(keep: boolean): Promise<boolean> {
     const next = parse(values.current);
     if (next === undefined || same(next, sent.current)) return true; // incomplet ou inchangé
     if (!online || !navigator.onLine) {
@@ -124,8 +126,8 @@ export function MatchRow({
     }
     sent.current = next;
     try {
-      if (next) await api("PUT", `/predictions/${match.id}`, next);
-      else await api("DELETE", `/predictions/${match.id}`);
+      if (next) await api("PUT", `/predictions/${match.id}`, next, { keepalive: keep });
+      else await api("DELETE", `/predictions/${match.id}`, undefined, { keepalive: keep });
       confirmed.current = next;
       setSaved(next);
       show({ kind: "ok", text: "✓ enregistré" }, true);
@@ -148,7 +150,8 @@ export function MatchRow({
   }
 
   /** Envoie les valeurs courantes ; pendant un envoi, demande un rejeu et renvoie la chaîne en cours. */
-  function commit(): Promise<void> {
+  function commit(keep = false): Promise<void> {
+    if (keep) keepalive.current = true;
     if (chain.current) {
       pending.current = true;
       return chain.current;
@@ -157,7 +160,9 @@ export function MatchRow({
       try {
         do {
           pending.current = false;
-          if (!(await sendOnce())) break;
+          const k = keepalive.current;
+          keepalive.current = false;
+          if (!(await sendOnce(k))) break;
         } while (pending.current);
       } finally {
         chain.current = null;
@@ -182,7 +187,7 @@ export function MatchRow({
     // saisie complète pas encore envoyée (clavier fermé sans quitter la case, page masquée…)
     const flushOnLeave = () => {
       const v = parse(values.current);
-      if (v !== undefined && !same(v, sent.current)) void commitRef.current();
+      if (v !== undefined && !same(v, sent.current)) void commitRef.current(true);
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flushOnLeave();

@@ -36,6 +36,15 @@ it("envoie le corps en JSON", async () => {
   expect(new Headers(init.headers).get("Content-Type")).toBe("application/json");
 });
 
+it("keepalive est transmis à fetch seulement sur demande", async () => {
+  const fetchMock = vi.fn().mockImplementation(async () => json(200, {}));
+  vi.stubGlobal("fetch", fetchMock);
+  await api("PUT", "/predictions/3", { home: 1, away: 2 }, { keepalive: true });
+  await api("GET", "/me");
+  expect(fetchMock.mock.calls[0]![1].keepalive).toBe(true);
+  expect(fetchMock.mock.calls[1]![1].keepalive).toBeUndefined();
+});
+
 it("204 renvoie undefined", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
   await expect(api("POST", "/auth/logout")).resolves.toBeUndefined();

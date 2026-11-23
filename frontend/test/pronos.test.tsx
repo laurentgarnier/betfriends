@@ -142,6 +142,7 @@ it("enregistre le prono quand les deux scores sont saisis", async () => {
   await screen.findByText("✓ enregistré");
   expect(sent).toEqual({ home: 2, away: 1 });
   expect(calls("PUT /predictions/10").length).toBe(1);
+  expect((calls("PUT /predictions/10")[0]![1] as RequestInit).keepalive).toBeUndefined();
 });
 
 it("n'envoie rien avec un seul score", async () => {
@@ -474,6 +475,7 @@ it("démontage avec une saisie complète non envoyée : le prono part", async ()
   fireEvent.input(away, { target: { value: "1" } });
   unmount();
   await waitFor(() => expect(putBodies()).toEqual([{ home: 2, away: 1 }]));
+  expect((calls("PUT /predictions/10")[0]![1] as RequestInit).keepalive).toBe(true); // survit à la fermeture de la page
 });
 
 it("page masquée avec une saisie complète non envoyée : le prono part", async () => {
@@ -485,4 +487,5 @@ it("page masquée avec une saisie complète non envoyée : le prono part", async
   fireEvent.input(away, { target: { value: "1" } });
   fireEvent(window, new Event("pagehide"));
   await waitFor(() => expect(putBodies()).toEqual([{ home: 2, away: 1 }]));
+  expect((calls("PUT /predictions/10")[0]![1] as RequestInit).keepalive).toBe(true); // survit à la fermeture de la page
 });

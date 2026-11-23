@@ -39,7 +39,10 @@ export function setToken(t: string | null): void {
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-export async function api<T>(method: Method, path: string, body?: unknown): Promise<T> {
+/** keepalive : la requête survit à la fermeture de la page (envoi au départ). */
+export type ApiOptions = { keepalive?: boolean };
+
+export async function api<T>(method: Method, path: string, body?: unknown, opts: ApiOptions = {}): Promise<T> {
   const base = import.meta.env.VITE_API_URL as string | undefined;
   if (!base) throw new ApiError(0, "config", "Configuration manquante : adresse de l'API non définie");
 
@@ -47,6 +50,7 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   const init: RequestInit = { method, headers };
+  if (opts.keepalive) init.keepalive = true;
   if (body !== undefined) {
     headers.set("Content-Type", "application/json");
     init.body = JSON.stringify(body);
