@@ -1,0 +1,163 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { App } from "../src/app";
+import { setToken } from "../src/lib/api";
+import type { Me, MeSession, Ranking, RankingRow, SessionInfo } from "../src/lib/types";
+
+const S1: MeSession = { id: 1, name: "Les potes", competitionCode: "FL1", season: 2026, startMatchday: 1, endMatchday: 20, stake: "", left: false };
+const ME: Me = { id: 5, phone: "+33612345678", pseudo: "Zizou", role: "player", mustChangePassword: false, sessions: [S1], favorites: [] };
+const INFO: SessionInfo = {
+  id: 1, name: "Les potes", competitionCode: "FL1", season: 2026, startMatchday: 1, endMatchday: 20,
+  stake: "<b>apéro</b>", x2PerPlayer: 3, status: "running", x2Left: 2, nextMatchday: 14,
+};
+const row = (rank: number, userId: number, pseudo: string | null, total: number, over: Partial<RankingRow> = {}): RankingRow => ({
+  rank, userId, pseudo, total, exacts: 1, outcomes: 4, left: false, evolution: 0, ...over,
+});
+const RANKING: Ranking = {
+  provisional: false,
+  lanterne: { userId: 9, pseudo: "Fred", total: 288, gapToNext: 13 },
+  rows: [
+    row(1, 1, "Toto", 612, { evolution: 2 }),
+    row(2, 2, "La Pioche", 598, { evolution: -1 }),
+    row(3, 3, "Juju", 587),
+    row(4, 4, "Max", 571),
+    row(5, 5, "Zizou", 563),
+    row(6, 8, "Nico", 301),
+    row(7, 9, "Fred", 288),
+    row(8, 7, "Parti", 100, { left: true }),
+  ],
+};
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+let handlers: Record<string, () => Response>;
+let fetchMock: ReturnType<typeof vi.fn>;
+const urls = () => fetchMock.mock.calls.map(([u]) => (u as string).replace("https://api.test", ""));
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  setToken("tok");
+  vi.stubEnv("VITE_API_URL", "https://api.test");
+  handlers = {
+    "/me": () => json(200, ME),
+    "/sessions/1": () => json(200, INFO),
+    "/sessions/1/ranking": () => json(200, RANKING),
+  };
+  fetchMock = vi.fn(async (url: string) => {
+    const h = handlers[url.replace("https://api.test", "")];
+    return h ? h() : json(404, { error: { code: "not_found", message: "x" } });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  location.hash = "";
+});
+
+function open(hash = "#/ranking") {
+  location.hash = hash;
+  return render(<App />);
+}
+
+it("le bandeau lanterne affiche l'enjeu en texte brut", async () => {
+  open();
+  const banner = await screen.findByRole("region", { name: "Lanterne rouge" });
+  expect(banner.textContent).toContain("<b>apéro</b>");
+  expect(banner.querySelector("b")).toBeNull();
+  expect(banner.textContent).toContain("Fred");
+  expect(banner.textContent).toContain("288 pts");
+  expect(banner.textContent).toContain("à 13 pts de Nico");
+  expect(banner.textContent).toContain("7 j. à jouer");
+});
+
+it("pas de bandeau sans lanterne", async () => {
+  handlers["/sessions/1/ranking"] = () => json(200, { ...RANKING, lanterne: null });
+  open();
+  await screen.findByText("Toto");
+  expect(screen.queryByRole("region", { name: "Lanterne rouge" })).toBeNull();
+});
+
+it("podium ordonné 2 / 1 / 3 puis la liste", async () => {
+  open();
+  await screen.findByText("Toto");
+  const podium = screen.getByRole("list", { name: "Podium" });
+  const names = Array.from(podium.querySelectorAll(".podium-name")).map((e) => e.textContent);
+  expect(names).toEqual(["La Pioche", "Toto", "Juju"]);
+  expect(podium.querySelector(".podium-1")!.textContent).toContain("Toto");
+  const list = screen.getByRole("list", { name: "Classement" });
+  expect(Array.from(list.querySelectorAll(".rank-name")).map((e) => e.textContent)).toEqual(["Max", "Zizou", "Nico", "Fred", "Parti"]);
+});
+
+it("ma ligne est surlignée, le dernier non parti en rouge, le parti grisé", async () => {
+  open();
+  await screen.findByText("Zizou");
+  expect(screen.getByText("Zizou").closest("li")!.className).toContain("me");
+  expect(screen.getByText("Fred", { selector: ".rank-name" }).closest("li")!.className).toContain("lantern");
+  const left = screen.getByText("Parti").closest("li")!;
+  expect(left.className).toContain("left");
+  expect(left.textContent).toContain("parti");
+});
+
+it("évolution et pseudo null", async () => {
+  handlers["/sessions/1/ranking"] = () =>
+    json(200, {
+      ...RANKING,
+      rows: [...RANKING.rows.slice(0, 3), row(4, 4, null, 571, { evolution: 3 }), row(5, 5, "Zizou", 563, { evolution: -2 })],
+    });
+  open();
+  await screen.findByText("Toto");
+  const podium = screen.getByRole("list", { name: "Podium" });
+  expect(podium.textContent).toContain("▲2");
+  expect(podium.textContent).toContain("▼1");
+  const list = screen.getByRole("list", { name: "Classement" });
+  expect(list.textContent).toContain("▲3");
+  expect(list.textContent).toContain("▼2");
+  expect(list.textContent).toContain("—");
+});
+
+it("centre ma ligne à l'ouverture", async () => {
+  const spy = vi.fn();
+  Element.prototype.scrollIntoView = spy;
+  try {
+    open();
+    await screen.findByText("Zizou");
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ block: "center" }));
+    expect(spy.mock.contexts[0]).toBe(screen.getByText("Zizou").closest("li"));
+  } finally {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  }
+});
+
+it("toucher un pseudo ouvre ses stats", async () => {
+  open();
+  fireEvent.click(await screen.findByText("Max"));
+  expect(location.hash).toBe("#/stats/4");
+});
+
+it("l'onglet Journée utilise la journée à venir", async () => {
+  handlers["/sessions/1/ranking?matchday=14"] = () => json(200, RANKING);
+  open();
+  await screen.findByText("Toto");
+  fireEvent.click(await screen.findByRole("tab", { name: "Journée 14" }));
+  await waitFor(() => expect(urls()).toContain("/sessions/1/ranking?matchday=14"));
+  expect(location.hash).toContain("tab=matchday");
+});
+
+it("l'onglet Live appelle live=1, affiche « provisoire » et recharge toutes les 60 s", async () => {
+  handlers["/sessions/1/ranking?live=1"] = () => json(200, { ...RANKING, provisional: true });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  open("#/ranking?tab=live");
+  await screen.findByText("Toto");
+  expect(screen.getByText(/provisoire/)).toBeTruthy();
+  const count = () => urls().filter((u) => u === "/sessions/1/ranking?live=1").length;
+  expect(count()).toBe(1);
+  await act(async () => {
+    vi.advanceTimersByTime(60_000);
+  });
+  await waitFor(() => expect(count()).toBe(2));
+});

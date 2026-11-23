@@ -9,7 +9,9 @@ import { Join } from "./screens/Join";
 import { Login } from "./screens/Login";
 import { Profile } from "./screens/Profile";
 import { Pronos } from "./screens/Pronos";
+import { Ranking } from "./screens/Ranking";
 import { ResetRequest } from "./screens/ResetRequest";
+import { Stats } from "./screens/Stats";
 
 const TITLES: Record<string, string> = {
   "/pronos": "Pronos",
@@ -32,7 +34,8 @@ function Routes() {
   const { path } = useRoute();
   const join = matchPath("/join/:code", path);
   const isPublic = path === "/login" || path === "/reset" || join !== null;
-  const known = path === "/welcome" || path === "/profile" || path in TITLES || isPublic;
+  const stats = matchPath("/stats/:userId", path);
+  const known = path === "/welcome" || path === "/profile" || path in TITLES || stats !== null || isPublic;
 
   let redirect: string | null = null;
   if (!loading) {
@@ -58,6 +61,8 @@ function Routes() {
   if (path === "/welcome") return <FirstLogin />;
   if (path === "/profile") return <Profile />;
   if (path === "/pronos") return <Pronos />;
+  if (path === "/ranking") return <Ranking />;
+  if (path === "/stats" || stats) return <Stats />;
   return <Placeholder title={TITLES[path] ?? "Pronos"} />;
 }
 
