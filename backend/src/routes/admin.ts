@@ -95,6 +95,9 @@ adminRoutes.patch("/users/:id", async (c) => {
   const id = paramId(c.req.param("id"));
   const body = await readJson(c.req.raw);
   if (typeof body.active !== "boolean") throw bad("bad_request", "active (booléen) requis");
+  if (!body.active && id === c.var.user.id) {
+    throw new ApiError(409, "self_deactivation", "Vous ne pouvez pas désactiver votre propre compte");
+  }
   const db = c.env.DB;
   const u = await db.prepare("SELECT id FROM users WHERE id = ?").bind(id).first();
   if (!u) throw new ApiError(404, "not_found", "Utilisateur inconnu");

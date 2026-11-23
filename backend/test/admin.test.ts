@@ -222,4 +222,13 @@ describe("admin", () => {
     const tok2 = await loginAs("+33688888888", b.password);
     expect((await json(await api("/me", {}, tok2))).sessions[0].left).toBe(true);
   });
+
+  it("l'admin ne peut pas se désactiver lui-même", async () => {
+    const me = await json(await api("/me", {}, admin));
+    const r = await patch(`/admin/users/${me.id}`, { active: false }, admin);
+    expect(r.status).toBe(409);
+    expect((await json(r)).error.code).toBe("self_deactivation");
+    expect((await api("/me", {}, admin)).status).toBe(200);
+    expect((await patch(`/admin/users/${me.id}`, { active: true }, admin)).status).toBe(200);
+  });
 });
