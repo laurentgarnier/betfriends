@@ -1,0 +1,269 @@
+import { env } from "cloudflare:test";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { Fetch } from "../src/sync/footballData";
+import { syncLive } from "../src/sync/sportApi";
+import fixturesFixture from "./fixtures/sportapi-fixtures-date.json";
+import { createAdmin } from "./helpers";
+import { addMember, createSession, json, pointsOf, pred, resetDb, send } from "./game";
+
+type Fixture = (typeof fixturesFixture.data)[number] & { minute: number | string | null; status: string; home_score: number | null; away_score: number | null };
+type FakeOptions = { status?: number; kickoff?: string; mutate?: (fixtures: Fixture[]) => void };
+
+/** fetch factice SportAPI : sert les fixtures dont la date UTC de coup d'envoi correspond à la date demandée. */
+function fakeFetch(opts: FakeOptions = {}) {
+  const calls: { url: URL; key: string | null }[] = [];
+  const f = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const req = new Request(input, init);
+    const url = new URL(req.url);
+    calls.push({ url, key: req.headers.get("X-Api-Key") });
+    if (opts.status) return new Response(JSON.stringify({ success: false }), { status: opts.status, statusText: "Too Many Requests" });
+    const m = url.pathname.match(/^\/api\/fixtures\/date\/(\d{4}-\d{2}-\d{2})$/);
+    if (!m) return new Response("{}", { status: 404 });
+    const data = structuredClone(fixturesFixture.data) as Fixture[];
+    if (opts.kickoff) for (const d of data) d.kickoff_utc = opts.kickoff;
+    opts.mutate?.(data);
+    return Response.json({ success: true, data: data.filter((d) => d.kickoff_utc.slice(0, 10) === m[1]) });
+  }) as Fetch;
+  return Object.assign(f, { calls });
+}
+
+const PSG = 524, OM = 516, OL = 523, ASM = 548, OTHER = 999;
+
+async function seedTeams() {
+  await env.DB.prepare(
+    `INSERT INTO teams (id, name, short_name, tla) VALUES
+       (524, 'Paris Saint-Germain FC', 'PSG', 'PSG'), (516, 'Olympique de Marseille', 'Marseille', 'MAR'),
+       (523, 'Olympique Lyonnais', 'Lyon', 'OL'), (548, 'AS Monaco FC', 'Monaco', 'ASM'),
+       (999, 'Équipe Fantôme', 'Fantôme', 'FAN')`,
+  ).run();
+}
+
+let nextId = 7000;
+async function seed(season: number, home: number, away: number, kickoff: string, extra: { status?: string; locked?: boolean } = {}) {
+  const id = ++nextId;
+  await env.DB.prepare(
+    `INSERT INTO matches (id, competition_code, season, matchday, kickoff_utc, home_team_id, away_team_id, status, admin_locked, updated_at)
+     VALUES (?, 'FL1', ?, 1, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(id, season, kickoff, home, away, extra.status ?? "SCHEDULED", extra.locked ? 1 : 0, kickoff)
+    .run();
+  return id;
+}
+
+const matchRow = (id: number) =>
+  env.DB.prepare("SELECT status, live_minute, home_score, away_score, score_source, sportapi_fixture_id, updated_at FROM matches WHERE id = ?")
+    .bind(id)
+    .first<Record<string, unknown>>();
+
+const logs = async () =>
+  (await env.DB.prepare("SELECT job, ok, detail FROM sync_log ORDER BY id").all<{ job: string; ok: number; detail: string | null }>()).results;
+
+const minus = (d: Date, minutes: number) => new Date(d.getTime() - minutes * 60000).toISOString();
+
+describe("direct SportAPI", () => {
+  let admin: string;
+  let season: number;
+
+  beforeEach(async () => {
+    await resetDb();
+    admin = await createAdmin();
+    season = (await createSession(admin)).season; // fetch global désactivé : saison provisoire, aucun match importé
+    await seedTeams();
+  });
+
+  it("aucun match en fenêtre → called: false et aucun appel", async () => {
+    const now = new Date();
+    await seed(season, PSG, OM, minus(now, 200)); // commencé il y a plus de 2 h 30
+    await seed(season, OL, ASM, minus(now, -30)); // dans 30 min
+    await seed(season, ASM, PSG, minus(now, 60), { status: "FINISHED" });
+    await seed(season, OM, OL, minus(now, 60), { locked: true });
+    const fake = fakeFetch();
+    expect(await syncLive(env, now, fake)).toEqual({ called: false, updated: 0 });
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("match en cours mis à jour (score, minute, LIVE) et points provisoires", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 63);
+    const s = await createSession(admin, 1, 10, "Autre");
+    const alice = await addMember(admin, s.id, "0611111111", "alice");
+    const id = await seed(season, PSG, OM, kickoff);
+    await pred(alice.id, id, 2, 1);
+    const fake = fakeFetch({ kickoff });
+
+    expect(await syncLive(env, now, fake)).toEqual({ called: true, updated: 1 });
+    expect(await matchRow(id)).toMatchObject({
+      status: "LIVE", live_minute: "63", home_score: 2, away_score: 1, score_source: "sportapi", sportapi_fixture_id: "spa_9001",
+    });
+    const pts = await pointsOf(id);
+    expect(pts).toHaveLength(1);
+    expect(pts[0]).toMatchObject({ exact_ok: 1, provisional: 1 });
+
+    // appel : date UTC du jour, en-tête X-Api-Key
+    expect(fake.calls.length).toBeGreaterThanOrEqual(1);
+    for (const c of fake.calls) {
+      expect(c.key).toBe("test-sportapi");
+      expect(c.url.origin).toBe("https://sportapi.ai");
+    }
+    expect(fake.calls.map((c) => c.url.pathname)).toContain(`/api/fixtures/date/${kickoff.slice(0, 10)}`);
+
+    // noms SportAPI mémorisés
+    const names = await env.DB.prepare("SELECT id, sportapi_name FROM teams WHERE id IN (524, 516) ORDER BY id").all();
+    expect(names.results).toEqual([{ id: OM, sportapi_name: "Marseille" }, { id: PSG, sportapi_name: "Paris Saint Germain" }]);
+
+    // 2e passage sans changement : aucune écriture
+    const before = (await matchRow(id))!.updated_at;
+    expect(await syncLive(env, now, fakeFetch({ kickoff }))).toEqual({ called: true, updated: 0 });
+    expect((await matchRow(id))!.updated_at).toBe(before);
+  });
+
+  it("mi-temps : minute « HT » ; prefix de nom (Lyon ↔ Olympique Lyonnais)", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 50);
+    const id = await seed(season, OL, ASM, kickoff);
+    expect(await syncLive(env, now, fakeFetch({ kickoff }))).toEqual({ called: true, updated: 1 });
+    expect(await matchRow(id)).toMatchObject({ status: "LIVE", live_minute: "HT", home_score: 0, away_score: 0 });
+  });
+
+  it("FT → FINISHED, minute effacée, points définitifs", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 110);
+    const s = await createSession(admin, 1, 10, "Autre");
+    const alice = await addMember(admin, s.id, "0611111111", "alice");
+    const id = await seed(season, PSG, OM, kickoff, { status: "LIVE" });
+    await pred(alice.id, id, 1, 0);
+    const fake = fakeFetch({
+      kickoff,
+      mutate: (ds) => Object.assign(ds[0], { status: "FT", minute: null, home_score: 3, away_score: 1 }),
+    });
+    expect(await syncLive(env, now, fake)).toEqual({ called: true, updated: 1 });
+    expect(await matchRow(id)).toMatchObject({ status: "FINISHED", live_minute: null, home_score: 3, away_score: 1 });
+    const pts = await pointsOf(id);
+    expect(pts).toHaveLength(1);
+    expect(pts[0]).toMatchObject({ outcome_ok: 1, exact_ok: 0, provisional: 0 });
+  });
+
+  it("club inconnu → match inchangé + sync_log.ok = 0", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 63);
+    const id = await seed(season, OTHER, OM, kickoff);
+    const before = await matchRow(id);
+    expect(await syncLive(env, now, fakeFetch({ kickoff }))).toEqual({ called: true, updated: 0 });
+    expect(await matchRow(id)).toEqual(before);
+    const errs = (await logs()).filter((l) => l.job === "live" && l.ok === 0);
+    expect(errs).toHaveLength(1);
+    expect(errs[0].detail).toBe("match non trouvé: Équipe Fantôme - Olympique de Marseille");
+    // pas de journalisation des clubs étrangers (Arsenal, Real Madrid…)
+    expect((await logs()).some((l) => l.detail?.includes("Arsenal"))).toBe(false);
+  });
+
+  it("coup d'envoi à ±12 h seulement", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 63);
+    const id = await seed(season, PSG, OM, kickoff);
+    const far = new Date(new Date(kickoff).getTime() - 13 * 3600000).toISOString();
+    const fake = fakeFetch({ kickoff, mutate: (ds) => { ds[0].kickoff_utc = far; } });
+    expect((await syncLive(env, now, fake)).updated).toBe(0);
+    expect((await matchRow(id))!.status).toBe("SCHEDULED");
+  });
+
+  it("deux fixtures candidates → ambigu, match ignoré", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 63);
+    const id = await seed(season, PSG, OM, kickoff);
+    const fake = fakeFetch({ kickoff, mutate: (ds) => { ds.push({ ...ds[0], id: "spa_dup" }); } });
+    expect((await syncLive(env, now, fake)).updated).toBe(0);
+    expect((await matchRow(id))!.status).toBe("SCHEDULED");
+    expect((await logs()).some((l) => l.ok === 0 && l.detail?.startsWith("ambigu"))).toBe(true);
+  });
+
+  it("sportapi_name existant prioritaire et jamais écrasé", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 63);
+    await env.DB.prepare("UPDATE teams SET sportapi_name = 'PSG Paris' WHERE id = ?").bind(PSG).run();
+    const id = await seed(season, PSG, OM, kickoff);
+    const fake = fakeFetch({ kickoff, mutate: (ds) => { ds[0].home_team = "PSG Paris"; } });
+    expect((await syncLive(env, now, fake)).updated).toBe(1);
+    expect((await matchRow(id))!.status).toBe("LIVE");
+    expect(await env.DB.prepare("SELECT sportapi_name FROM teams WHERE id = ?").bind(PSG).first()).toEqual({ sportapi_name: "PSG Paris" });
+  });
+
+  it("match commencé la veille (UTC) → appel des deux dates", async () => {
+    const now = new Date("2026-11-23T00:30:00Z");
+    const kickoff = "2026-11-22T23:00:00Z";
+    const id = await seed(season, PSG, OM, kickoff);
+    const fake = fakeFetch({ kickoff });
+    expect(await syncLive(env, now, fake)).toEqual({ called: true, updated: 1 });
+    expect(fake.calls.map((c) => c.url.pathname).sort()).toEqual(["/api/fixtures/date/2026-11-22", "/api/fixtures/date/2026-11-23"]);
+    expect((await matchRow(id))!.status).toBe("LIVE");
+  });
+
+  it("statut SportAPI inconnu → journalisé, match ignoré", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 63);
+    const id = await seed(season, PSG, OM, kickoff);
+    const fake = fakeFetch({ kickoff, mutate: (ds) => { ds[0].status = "Abandoned"; } });
+    expect((await syncLive(env, now, fake)).updated).toBe(0);
+    expect((await matchRow(id))!.status).toBe("SCHEDULED");
+    expect((await logs()).some((l) => l.job === "live" && l.ok === 0 && l.detail?.includes("Abandoned"))).toBe(true);
+  });
+
+  it("erreur HTTP ou réseau → journalisée, pas d'exception", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 63);
+    const id = await seed(season, PSG, OM, kickoff);
+    expect(await syncLive(env, now, fakeFetch({ status: 429 }))).toEqual({ called: true, updated: 0 });
+    const failing = (async () => { throw new Error("boom réseau"); }) as Fetch;
+    expect(await syncLive(env, now, failing)).toEqual({ called: true, updated: 0 });
+    expect((await matchRow(id))!.status).toBe("SCHEDULED");
+    const errs = (await logs()).filter((l) => l.job === "live" && l.ok === 0);
+    expect(errs).toHaveLength(2);
+    expect(errs[0].detail).toContain("429");
+    expect(errs[1].detail).toContain("boom réseau");
+  });
+});
+
+describe("admin : correspondance des clubs", () => {
+  let admin: string;
+
+  beforeEach(async () => {
+    await resetDb();
+    admin = await createAdmin();
+    await seedTeams();
+  });
+
+  it("GET /admin/teams/mapping → clubs et noms non rattachés", async () => {
+    await env.DB.prepare("UPDATE teams SET sportapi_name = 'Paris Saint Germain', odds_name = 'Paris Saint Germain' WHERE id = 524").run();
+    await env.DB.prepare(
+      `INSERT INTO sync_log (job, started_at, ok, detail) VALUES
+         ('live', '2026-11-22T20:00:00Z', 0, 'match non trouvé: A - B'),
+         ('live', '2026-11-22T20:05:00Z', 0, 'match non trouvé: A - B'),
+         ('odds', '2026-11-22T20:06:00Z', 0, 'club inconnu: Foo'),
+         ('live', '2026-11-22T20:07:00Z', 0, 'HTTP 429'),
+         ('live', '2026-11-22T20:08:00Z', 1, NULL)`,
+    ).run();
+    const r = await send("GET", "/admin/teams/mapping", undefined, admin);
+    expect(r.status).toBe(200);
+    const body = await json(r);
+    expect(body.teams).toHaveLength(5);
+    expect(body.teams.find((t: { id: number }) => t.id === 524)).toEqual({
+      id: 524, name: "Paris Saint-Germain FC", sportapiName: "Paris Saint Germain", oddsName: "Paris Saint Germain",
+    });
+    expect(body.teams.find((t: { id: number }) => t.id === 516)).toEqual({ id: 516, name: "Olympique de Marseille", sportapiName: null, oddsName: null });
+    expect([...body.unmatched].sort()).toEqual(["club inconnu: Foo", "match non trouvé: A - B"]);
+  });
+
+  it("PATCH /admin/teams/:id → noms corrigés (vide → null), 404 si inconnu", async () => {
+    const r = await send("PATCH", "/admin/teams/524", { sportapi_name: "  PSG  ", odds_name: "Paris SG" }, admin);
+    expect(r.status).toBe(200);
+    expect(await json(r)).toEqual({ id: 524, name: "Paris Saint-Germain FC", sportapiName: "PSG", oddsName: "Paris SG" });
+    const r2 = await send("PATCH", "/admin/teams/524", { sportapi_name: "" }, admin);
+    expect(await json(r2)).toEqual({ id: 524, name: "Paris Saint-Germain FC", sportapiName: null, oddsName: "Paris SG" });
+    expect((await send("PATCH", "/admin/teams/1", { sportapi_name: "x" }, admin)).status).toBe(404);
+    expect((await send("PATCH", "/admin/teams/524", { sportapi_name: 12 }, admin)).status).toBe(400);
+  });
+
+  it("réservé aux admins", async () => {
+    expect((await send("GET", "/admin/teams/mapping", undefined)).status).toBe(401);
+  });
+});

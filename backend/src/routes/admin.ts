@@ -291,3 +291,42 @@ adminRoutes.delete("/sessions/:id/members/:userId", async (c) => {
   if (r.meta.changes === 0) throw new ApiError(404, "not_found", "Membre inconnu");
   return c.body(null, 204);
 });
+
+type TeamMappingRow = { id: number; name: string; sportapi_name: string | null; odds_name: string | null };
+const teamMappingJson = (t: TeamMappingRow) => ({ id: t.id, name: t.name, sportapiName: t.sportapi_name, oddsName: t.odds_name });
+
+adminRoutes.get("/teams/mapping", async (c) => {
+  const db = c.env.DB;
+  const teams = await db.prepare("SELECT id, name, sportapi_name, odds_name FROM teams ORDER BY name").all<TeamMappingRow>();
+  const failures = await db
+    .prepare(
+      `SELECT detail FROM sync_log
+        WHERE ok = 0 AND (detail LIKE 'match non trouvé%' OR detail LIKE 'club inconnu%')
+        ORDER BY id DESC LIMIT 50`,
+    )
+    .all<{ detail: string }>();
+  return c.json({ teams: teams.results.map(teamMappingJson), unmatched: [...new Set(failures.results.map((r) => r.detail))] });
+});
+
+function parseMappingName(v: unknown, field: string): string | null {
+  if (v === null) return null;
+  if (typeof v !== "string" || v.trim().length > 100) throw bad("invalid_" + field, `Champ ${field} invalide`);
+  return v.trim() === "" ? null : v.trim();
+}
+
+adminRoutes.patch("/teams/:id", async (c) => {
+  const id = paramId(c.req.param("id"));
+  const body = await readJson(c.req.raw);
+  const sportapi = body.sportapi_name !== undefined ? parseMappingName(body.sportapi_name, "sportapi_name") : undefined;
+  const odds = body.odds_name !== undefined ? parseMappingName(body.odds_name, "odds_name") : undefined;
+  const db = c.env.DB;
+  const t = await db.prepare("SELECT id, name, sportapi_name, odds_name FROM teams WHERE id = ?").bind(id).first<TeamMappingRow>();
+  if (!t) throw new ApiError(404, "not_found", "Club inconnu");
+  const updated: TeamMappingRow = {
+    ...t,
+    sportapi_name: sportapi !== undefined ? sportapi : t.sportapi_name,
+    odds_name: odds !== undefined ? odds : t.odds_name,
+  };
+  await db.prepare("UPDATE teams SET sportapi_name = ?, odds_name = ? WHERE id = ?").bind(updated.sportapi_name, updated.odds_name, id).run();
+  return c.json(teamMappingJson(updated));
+});

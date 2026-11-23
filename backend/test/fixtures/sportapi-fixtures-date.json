@@ -1,0 +1,49 @@
+{
+  "success": true,
+  "data": [
+    {
+      "id": "spa_9001",
+      "league_id": "fra_ligue_1",
+      "kickoff_utc": "2026-11-22T20:00:00Z",
+      "status": "LIVE",
+      "minute": 63,
+      "home_team": "Paris Saint Germain",
+      "away_team": "Marseille",
+      "home_score": 2,
+      "away_score": 1
+    },
+    {
+      "id": "spa_9002",
+      "league_id": "fra_ligue_1",
+      "kickoff_utc": "2026-11-22T20:00:00Z",
+      "status": "LIVE",
+      "minute": "HT",
+      "home_team": "Lyon",
+      "away_team": "Monaco",
+      "home_score": 0,
+      "away_score": 0
+    },
+    {
+      "id": "spa_9003",
+      "league_id": "eng_premier_league",
+      "kickoff_utc": "2026-11-22T20:00:00Z",
+      "status": "LIVE",
+      "minute": 61,
+      "home_team": "Arsenal",
+      "away_team": "Chelsea",
+      "home_score": 1,
+      "away_score": 1
+    },
+    {
+      "id": "spa_9004",
+      "league_id": "esp_la_liga",
+      "kickoff_utc": "2026-11-22T21:00:00Z",
+      "status": "Scheduled",
+      "minute": null,
+      "home_team": "Real Madrid",
+      "away_team": "Barcelona",
+      "home_score": null,
+      "away_score": null
+    }
+  ]
+}
