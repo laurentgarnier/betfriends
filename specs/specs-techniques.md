@@ -431,6 +431,7 @@ Base : `https://betfriends-api.<compte>.workers.dev`. JSON en entrée et en sort
 | `GET /me` | joueur | Profil, sessions, clubs suivis, `must_change_password`. |
 | `PATCH /me` | joueur | `{pseudo?, password?, current_password?}`. Le changement initial de mot de passe ne demande pas l'ancien si `must_change_password = 1`. |
 | `PUT /me/favorites/{competition}` | joueur | `{team_id}` ou `null`. |
+| `GET /me/stats` | joueur | Statistiques « tous pronos confondus » (toutes sessions, sans points) : `{predicted, finished, outcomeRate, exacts}` — `predicted` = nombre total de pronos, `finished` = pronos sur des matchs `FINISHED` avec score, `outcomeRate` = part de bonnes issues parmi eux (3 décimales), `exacts` = scores exacts. |
 | `GET /join/{invite_code}` | public | Nom de la session, compétition, enjeu (pour l'écran d'accueil du lien). |
 | `GET /sessions/{id}` | membre | Paramètres, enjeu, état, X2 restants du parieur. |
 | `GET /sessions/{id}/matchdays/{n}` | membre | Matchs de la journée + cotes + points potentiels + mon prono + mon X2 + (après verrouillage) pronos des autres + points. |

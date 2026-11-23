@@ -66,6 +66,32 @@ meRoutes.use("*", requireUser);
 
 meRoutes.get("/", async (c) => c.json(await buildMe(c.env.DB, c.var.user.id)));
 
+/**
+ * Statistiques « tous pronos confondus » (toutes sessions, sans points) : predicted = nombre total de pronos,
+ * finished = pronos sur des matchs FINISHED avec score, outcomeRate = part de bonnes issues parmi eux, exacts = scores exacts.
+ */
+meRoutes.get("/stats", async (c) => {
+  const r = await c.env.DB.prepare(
+    `SELECT COUNT(*) AS predicted,
+            COALESCE(SUM(m.status = 'FINISHED' AND m.home_score IS NOT NULL AND m.away_score IS NOT NULL), 0) AS finished,
+            COALESCE(SUM(m.status = 'FINISHED' AND m.home_score IS NOT NULL AND m.away_score IS NOT NULL
+                         AND (CASE WHEN p.home > p.away THEN 1 WHEN p.home < p.away THEN -1 ELSE 0 END)
+                           = (CASE WHEN m.home_score > m.away_score THEN 1 WHEN m.home_score < m.away_score THEN -1 ELSE 0 END)), 0) AS outcomes,
+            COALESCE(SUM(m.status = 'FINISHED' AND p.home = m.home_score AND p.away = m.away_score), 0) AS exacts
+       FROM predictions p JOIN matches m ON m.id = p.match_id
+      WHERE p.user_id = ?`,
+  )
+    .bind(c.var.user.id)
+    .first<{ predicted: number; finished: number; outcomes: number; exacts: number }>();
+  const finished = r?.finished ?? 0;
+  return c.json({
+    predicted: r?.predicted ?? 0,
+    finished,
+    outcomeRate: finished === 0 ? 0 : Math.round(((r?.outcomes ?? 0) / finished) * 1000) / 1000,
+    exacts: r?.exacts ?? 0,
+  });
+});
+
 meRoutes.patch("/", async (c) => {
   const user = c.var.user;
   const body = await readJson(c.req.raw);

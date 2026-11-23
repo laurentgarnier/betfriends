@@ -146,6 +146,30 @@ describe("classements, stats et direct", () => {
     expect((await api(`/sessions/${sid}/stats/${alice.id}`, {}, tok)).status).toBe(403);
   });
 
+  it("GET /me/stats : tous pronos confondus, toutes sessions, matchs FINISHED seulement", async () => {
+    const A = await match(1, nowPlus(-3000));
+    const B = await match(1, nowPlus(-2900), 3, 4);
+    const C = await match(2, nowPlus(-2000), 5, 6);
+    const D = await match(3, nowPlus(3000));
+    const live = await match(2, nowPlus(-30), 7, 8, "LIVE");
+    const other = await seedMatch({ competition: "PL", season, matchday: 1, kickoffUtc: nowPlus(-4000), home: 9, away: 10, status: "FINISHED" });
+    await env.DB.prepare("UPDATE matches SET home_score = 1, away_score = 1 WHERE id = ?").bind(other).run();
+    await env.DB.prepare("UPDATE matches SET home_score = 1, away_score = 0 WHERE id = ?").bind(live).run();
+    await pred(alice.id, A, 2, 1); // exact
+    await pred(alice.id, B, 1, 1); // bonne issue
+    await pred(alice.id, C, 1, 0); // perdu
+    await pred(alice.id, D, 1, 0); // à venir
+    await pred(alice.id, live, 1, 0); // en cours : ignoré
+    await pred(alice.id, other, 1, 1); // hors session : exact
+    await pred(bob.id, A, 2, 1);
+    await score(admin, A, 2, 1);
+    await score(admin, B, 0, 0);
+    await score(admin, C, 0, 2);
+    expect(await json(await api("/me/stats", {}, alice.token))).toEqual({ predicted: 6, finished: 4, outcomeRate: 0.75, exacts: 2 });
+    expect(await json(await api("/me/stats", {}, carol.token))).toEqual({ predicted: 0, finished: 0, outcomeRate: 0, exacts: 0 });
+    expect((await api("/me/stats")).status).toBe(401);
+  });
+
   it("direct : matchs en cours ou du jour de mes sessions, avec mes points provisoires", async () => {
     const today = new Date().toISOString().slice(0, 10);
     const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
