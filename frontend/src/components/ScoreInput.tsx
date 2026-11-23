@@ -9,9 +9,21 @@ function advance(from: HTMLInputElement) {
   const boxes = Array.from(document.querySelectorAll<HTMLInputElement>("input.score-input:not(:disabled)"));
   const next = boxes[boxes.indexOf(from) + 1];
   if (next) {
-    next.focus();
-    next.select();
+    next.focus(); // onFocus sélectionne une valeur déjà saisie
   } else from.blur();
+}
+
+/** Instant où chaque case a reçu le focus : distingue le toucher qui l'active d'un 2e toucher. */
+const focusedAt = new WeakMap<HTMLInputElement, number>();
+
+/** Sélectionne toute la valeur (setSelectionRange : select() est ignoré par Safari iOS). */
+function selectAll(el: HTMLInputElement) {
+  if (el.value === "") return;
+  try {
+    el.setSelectionRange(0, el.value.length);
+  } catch {
+    el.select();
+  }
 }
 
 /** Case de score : clavier numérique, entier 0–20 ou vide ; toute autre saisie est ignorée. */
@@ -36,11 +48,19 @@ export function ScoreInput({
       aria-label={label}
       value={value}
       onFocus={(e) => {
-        // Valeur déjà saisie : sélectionnée à l'entrée dans la case, une frappe la remplace. Différé, sinon
-        // le relâchement du doigt (iOS) replace le curseur. Pour un 2e chiffre, toucher une 2e fois la case :
-        // le curseur se place alors en fin de valeur et la frappe s'ajoute.
+        // Valeur déjà saisie : sélectionnée à l'entrée dans la case, une frappe la remplace.
+        // Le toucher qui donne le focus place ensuite le curseur (iOS) : la sélection est refaite au clic
+        // qui suit (voir onClick). Un 2e toucher, case déjà active, place le curseur pour ajouter un chiffre.
         const el = e.currentTarget;
-        if (el.value !== "") setTimeout(() => document.activeElement === el && el.select(), 0);
+        focusedAt.set(el, Date.now());
+        selectAll(el);
+        setTimeout(() => document.activeElement === el && selectAll(el), 0);
+      }}
+      onClick={(e) => {
+        const el = e.currentTarget;
+        const t = focusedAt.get(el);
+        focusedAt.delete(el);
+        if (t !== undefined && Date.now() - t < 800) selectAll(el);
       }}
       onInput={(e) => {
         const el = e.currentTarget;

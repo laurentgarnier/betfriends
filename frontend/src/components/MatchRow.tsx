@@ -135,8 +135,11 @@ export function MatchRow({
 
   /** Un envoi. Renvoie false si le match est verrouillé (on ne rejoue plus). */
   async function sendOnce(keep: boolean): Promise<boolean> {
-    const next = parse(values.current);
-    if (next === undefined || same(next, sent.current)) return true; // incomplet ou inchangé
+    let next = parse(values.current);
+    // une case effacée sur un prono enregistré : on quitte la ligne avec un prono incomplet → il est supprimé
+    const erased = next === undefined && sent.current !== null;
+    if (erased) next = null;
+    if (next === undefined || same(next, sent.current)) return true; // incomplet (rien d'enregistré) ou inchangé
     if (!online || !navigator.onLine) {
       show({ kind: "error", text: "Hors ligne : prono non enregistré" });
       return true;
@@ -147,7 +150,7 @@ export function MatchRow({
       else await api("DELETE", `/predictions/${match.id}`, undefined, { keepalive: keep });
       confirmed.current = next;
       setSaved(next);
-      show({ kind: "ok", text: "✓ enregistré" }, true);
+      show({ kind: "ok", text: next ? "✓ enregistré" : "✓ prono effacé" }, true);
       onChanged();
       return true;
     } catch (e) {
@@ -204,7 +207,8 @@ export function MatchRow({
     // saisie complète pas encore envoyée (clavier fermé sans quitter la case, page masquée…)
     const flushOnLeave = () => {
       const v = parse(values.current);
-      if (v !== undefined && !same(v, sent.current)) void commitRef.current(true);
+      const pending = v === undefined ? sent.current !== null : !same(v, sent.current); // incomplet = effacé
+      if (pending) void commitRef.current(true);
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flushOnLeave();

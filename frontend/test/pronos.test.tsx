@@ -208,6 +208,57 @@ it("supprime le prono quand les deux scores sont vidés", async () => {
   await waitFor(() => expect(calls("DELETE /predictions/10").length).toBe(1));
 });
 
+it("une seule case effacée sur un prono enregistré : en quittant la ligne, le prono est supprimé", async () => {
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([{ ...M10, myPrediction: { home: 2, away: 1 } }, M11]));
+  handlers["DELETE /predictions/10"] = () => json(204, null);
+  open();
+  const home = (await screen.findByLabelText("Score Lens")) as HTMLInputElement;
+  expect(home.value).toBe("2");
+  fireEvent.input(home, { target: { value: "" } });
+  fireEvent.focusOut(home); // on quitte la ligne avec « – : 1 »
+  await waitFor(() => expect(calls("DELETE /predictions/10").length).toBe(1));
+  expect(calls("PUT /predictions/10").length).toBe(0);
+  await screen.findByText("✓ prono effacé");
+});
+
+it("case effacée puis retapée sans quitter la ligne : simple modification", async () => {
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([{ ...M10, myPrediction: { home: 2, away: 1 } }, M11]));
+  handlers["PUT /predictions/10"] = (b) => json(200, { matchId: 10, ...(b as object) });
+  open();
+  const home = (await screen.findByLabelText("Score Lens")) as HTMLInputElement;
+  const away = screen.getByLabelText("Score Lyon");
+  fireEvent.input(home, { target: { value: "" } });
+  fireEvent.focusOut(home, { relatedTarget: away }); // on reste dans la ligne
+  fireEvent.input(home, { target: { value: "3" } });
+  fireEvent.focusOut(away);
+  await waitFor(() => expect(calls("PUT /predictions/10").length).toBe(1));
+  expect(calls("DELETE /predictions/10").length).toBe(0);
+});
+
+it("case effacée sans prono enregistré : rien n'est envoyé", async () => {
+  open();
+  const home = (await screen.findByLabelText("Score Lens")) as HTMLInputElement;
+  fireEvent.input(home, { target: { value: "2" } });
+  fireEvent.input(home, { target: { value: "" } });
+  fireEvent.focusOut(home);
+  await new Promise((r) => setTimeout(r, 20));
+  expect(calls("DELETE /predictions/10").length).toBe(0);
+});
+
+it("toucher une case remplie : la valeur est sélectionnée même si le toucher replace le curseur ; un 2e toucher non", async () => {
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([{ ...M10, myPrediction: { home: 2, away: 1 } }]));
+  open();
+  const lens = (await screen.findByLabelText("Score Lens")) as HTMLInputElement;
+  await waitFor(() => expect(lens.value).toBe("2"));
+  lens.focus();
+  lens.setSelectionRange(1, 1); // iOS : le relâchement du doigt place le curseur
+  fireEvent.click(lens);
+  expect([lens.selectionStart, lens.selectionEnd]).toEqual([0, 1]);
+  lens.setSelectionRange(1, 1); // 2e toucher : curseur en fin de valeur, pour ajouter un chiffre
+  fireEvent.click(lens);
+  expect([lens.selectionStart, lens.selectionEnd]).toEqual([1, 1]);
+});
+
 it("affiche le verrouillage quand l'API répond 409 locked", async () => {
   handlers["PUT /predictions/10"] = () => json(409, { error: { code: "locked", message: "Match verrouillé" } });
   open();
