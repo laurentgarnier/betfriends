@@ -17,6 +17,7 @@ const round3 = (x: number) => Math.round(x * 1000) / 1000;
 /**
  * Totaux par membre (tous les membres de la session, partis compris), sommés en SQL sur match_points.
  * matchday : restreint à une journée ; upTo : journées ≤ upTo ; live : inclut les lignes provisoires.
+ * Hors classement d'une journée, le score de départ du membre (initial_points) s'ajoute au total.
  */
 async function totals(
   db: D1Database,
@@ -34,16 +35,17 @@ async function totals(
     binds.push(opts.upTo);
   }
   if (!opts.live) conds.push("AND mp.provisional = 0");
+  const start = opts.matchday === undefined ? "sm.initial_points" : "0";
   const res = await db
     .prepare(
       `SELECT sm.user_id, u.pseudo, sm.left_at IS NOT NULL AS left_flag,
-              COALESCE(SUM(mp.total), 0) AS total, COALESCE(SUM(mp.exact_ok), 0) AS exacts,
+              COALESCE(SUM(mp.total), 0) + ${start} AS total, COALESCE(SUM(mp.exact_ok), 0) AS exacts,
               COALESCE(SUM(mp.outcome_ok), 0) AS outcomes, COALESCE(SUM(mp.provisional), 0) AS prov
          FROM session_members sm
          JOIN users u ON u.id = sm.user_id
          LEFT JOIN match_points mp ON mp.session_id = sm.session_id AND mp.user_id = sm.user_id ${conds.join(" ")}
         WHERE sm.session_id = ?
-        GROUP BY sm.user_id, u.pseudo, sm.left_at
+        GROUP BY sm.user_id, u.pseudo, sm.left_at, sm.initial_points
         ORDER BY u.pseudo, sm.user_id`,
     )
     .bind(...binds, sessionId)
@@ -78,13 +80,13 @@ async function ranksAfter(db: D1Database, sessionId: number, matchdays: number[]
   const res = await db
     .prepare(
       `SELECT n.value AS n, sm.user_id,
-              COALESCE(SUM(mp.total), 0) AS total, COALESCE(SUM(mp.exact_ok), 0) AS exacts,
+              COALESCE(SUM(mp.total), 0) + sm.initial_points AS total, COALESCE(SUM(mp.exact_ok), 0) AS exacts,
               COALESCE(SUM(mp.outcome_ok), 0) AS outcomes
          FROM json_each(?) n
          JOIN session_members sm ON sm.session_id = ?
          LEFT JOIN match_points mp ON mp.session_id = sm.session_id AND mp.user_id = sm.user_id
                                   AND mp.provisional = 0 AND mp.matchday <= n.value
-        GROUP BY n.value, sm.user_id
+        GROUP BY n.value, sm.user_id, sm.initial_points
         ORDER BY n.value`,
     )
     .bind(JSON.stringify(matchdays), sessionId)

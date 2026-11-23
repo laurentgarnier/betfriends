@@ -306,6 +306,7 @@ CREATE TABLE session_members (
   user_id INTEGER NOT NULL REFERENCES users(id),
   joined_at TEXT NOT NULL,
   left_at TEXT,                             -- retrait de la session (ou désactivation du compte) ; NULL = membre
+  initial_points REAL NOT NULL DEFAULT 0,   -- score de départ saisi par l'admin (migration 0005), ajouté au classement général
   PRIMARY KEY (session_id, user_id)
 );
 CREATE TABLE predictions (                  -- un prono par parieur et par match, toutes sessions
@@ -484,6 +485,7 @@ Base : `https://betfriends-api.<compte>.workers.dev`. JSON en entrée et en sort
 | `POST /admin/sessions/{id}/members` · `DELETE …/members/{user_id}` | admin | Ajout / retrait (retrait = `left_at = now`). Réintégration d'un membre retiré : `joined_at = now`, `left_at = NULL`. |
 | `PATCH /admin/matches/{id}` | admin | `{homeScore?, awayScore?, status?, odds?: {home, draw, away}}` → `score_source = 'admin'` (score / statut) et/ou `odds_source = 'admin'` (cotes), puis recalcul (§5). Aucun de ces champs → `400 empty_patch`. |
 | `GET /admin/teams/mapping` · `PATCH /admin/teams/{id}` | admin | Nom affiché (`display_name`, 30 car. max, vide → nom court) et correspondances SportAPI / Odds API. Les API publiques renvoient `shortName = COALESCE(display_name, short_name)`. |
+| `PATCH /admin/sessions/{id}/members/{userId}` | admin | `{ initial_points }` : score de départ (nombre, ±100 000, arrondi au centième). |
 | `DELETE /admin/teams/unmatched` | admin | Efface du `sync_log` les alertes « match non trouvé » / « club inconnu » (pastille clubs). |
 | `GET /admin/sync-log?limit=` · `DELETE /admin/sync-log` | admin | Journal des synchros (50 par défaut, 200 max) ; DELETE le vide entièrement. |
 | `POST /admin/sync/{job}` | admin | Lance une synchro à la main. |

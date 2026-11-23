@@ -26,6 +26,9 @@ export function SessionMembers({ id }: { id: number }) {
   const [error, setError] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [startFor, setStartFor] = useState<AdminMember | null>(null);
+  const [startPts, setStartPts] = useState("");
+  const [startError, setStartError] = useState<string | null>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
   // volet d'ajout ouvert : le curseur va directement dans le numéro
   useEffect(() => {
@@ -116,6 +119,33 @@ export function SessionMembers({ id }: { id: number }) {
     });
   };
 
+  const openStart = (m: AdminMember) => {
+    setMenu(null);
+    setStartError(null);
+    setStartPts(m.initialPoints ? String(m.initialPoints) : "");
+    setStartFor(m);
+  };
+
+  const saveStart = async (ev: Event) => {
+    ev.preventDefault();
+    if (!startFor) return;
+    const raw = startPts.trim().replace(",", ".");
+    const value = raw === "" ? 0 : Number(raw);
+    if (!Number.isFinite(value)) return setStartError("Nombre invalide");
+    setBusy(true);
+    setStartError(null);
+    try {
+      await api("PATCH", `/admin/sessions/${id}/members/${startFor.userId}`, { initial_points: value });
+      setStartFor(null);
+      members.reload();
+      showToast("Score de départ enregistré");
+    } catch (e) {
+      setStartError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const remove = (m: AdminMember) => {
     setMenu(null);
     if (!confirm(`Retirer ${m.pseudo ?? m.phone} de la session ?`)) return;
@@ -165,6 +195,7 @@ export function SessionMembers({ id }: { id: number }) {
               <strong class="ellipsis">{m.pseudo ?? "—"}</strong>
               {m.neverLoggedIn && <span class="admin-tag">jamais connecté</span>}
               {m.leftAt && <span class="admin-tag">parti</span>}
+              {m.initialPoints !== 0 && <span class="admin-tag">départ {m.initialPoints.toLocaleString("fr-FR")} pts</span>}
               <div class="muted">{maskPhone(m.phone)}</div>
             </div>
             <button type="button" class="admin-more" aria-label="Actions" disabled={!session} onClick={() => setMenu(m)}>
@@ -205,6 +236,11 @@ export function SessionMembers({ id }: { id: number }) {
               </li>
             )}
             <li>
+              <button type="button" class="sheet-item" onClick={() => openStart(menu)}>
+                Score de départ
+              </button>
+            </li>
+            <li>
               <button type="button" class="sheet-item" onClick={() => reset(menu)}>
                 Réinitialiser le mot de passe
               </button>
@@ -231,6 +267,34 @@ export function SessionMembers({ id }: { id: number }) {
             Ajouter
           </button>
         </form>
+      </Sheet>
+      <Sheet open={startFor !== null} onClose={() => setStartFor(null)}>
+        {startFor && (
+          <form class="form" onSubmit={saveStart}>
+            <h2>Score de départ</h2>
+            <p class="muted">
+              {startFor.pseudo ?? maskPhone(startFor.phone)} : points repris d'un autre site, ajoutés à son total au classement
+              général (pas aux classements par journée). Vide = 0.
+            </p>
+            <label>
+              Points
+              <input
+                type="text"
+                inputMode="decimal"
+                aria-label="Points de départ"
+                value={startPts}
+                onInput={(ev) => {
+                  setStartPts((ev.target as HTMLInputElement).value);
+                  setStartError(null);
+                }}
+              />
+            </label>
+            {startError && <p class="form-error">{startError}</p>}
+            <button type="submit" class="btn" disabled={busy}>
+              Enregistrer
+            </button>
+          </form>
+        )}
       </Sheet>
       <Volet data={volet} onClose={() => setVolet(null)} />
     </AdminLayout>

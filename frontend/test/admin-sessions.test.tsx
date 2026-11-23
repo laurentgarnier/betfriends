@@ -132,8 +132,8 @@ it("création de session : la journée de fin suit le nombre de journées du cha
 function members(extra: any[] = []) {
   handlers["GET /admin/sessions/5/members"] = () =>
     json(200, [
-      { userId: 2, phone: "+33611111111", pseudo: "Zed", joinedAt: "2026-11-01T00:00:00Z", leftAt: null, neverLoggedIn: false },
-      { userId: 3, phone: "+33622222222", pseudo: null, joinedAt: "2026-11-01T00:00:00Z", leftAt: null, neverLoggedIn: true },
+      { userId: 2, phone: "+33611111111", pseudo: "Zed", joinedAt: "2026-11-01T00:00:00Z", leftAt: null, neverLoggedIn: false, initialPoints: 0 },
+      { userId: 3, phone: "+33622222222", pseudo: null, joinedAt: "2026-11-01T00:00:00Z", leftAt: null, neverLoggedIn: true, initialPoints: 0 },
       ...extra,
     ]);
 }
@@ -218,6 +218,26 @@ it("renvoyer l'invitation à un parieur déjà connecté : lien seul, mot de pas
   expect(msg).toContain("#/join/");
   expect(msg).toContain("mot de passe habituel");
   expect(calls.some((c) => c.key.includes("reset-password"))).toBe(false);
+});
+
+it("score de départ : saisi avec une virgule, envoyé en nombre, affiché sur la carte", async () => {
+  members();
+  let saved = 0;
+  handlers["PATCH /admin/sessions/5/members/2"] = (b: any) => {
+    saved = b.initial_points;
+    return json(200, { userId: 2, initialPoints: saved });
+  };
+  open("#/admin/sessions/5");
+  await screen.findByText("Zed");
+  fireEvent.click(screen.getAllByRole("button", { name: "Actions" })[0]);
+  fireEvent.click(await screen.findByRole("button", { name: "Score de départ" }));
+  fireEvent.input(await screen.findByLabelText("Points de départ"), { target: { value: "152,5" } });
+  members([]);
+  handlers["GET /admin/sessions/5/members"] = () =>
+    json(200, [{ userId: 2, phone: "+33611111111", pseudo: "Zed", joinedAt: "2026-11-01T00:00:00Z", leftAt: null, neverLoggedIn: false, initialPoints: 152.5 }]);
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await screen.findByText("départ 152,5 pts");
+  expect(saved).toBe(152.5);
 });
 
 it("désactivation de soi-même refusée", async () => {

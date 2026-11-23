@@ -191,12 +191,12 @@ adminRoutes.get("/sessions/:id/members", async (c) => {
   await loadSession(db, id);
   const rows = await db
     .prepare(
-      `SELECT sm.user_id, u.phone, u.pseudo, sm.joined_at, sm.left_at, u.must_change_password
+      `SELECT sm.user_id, u.phone, u.pseudo, sm.joined_at, sm.left_at, u.must_change_password, sm.initial_points
          FROM session_members sm JOIN users u ON u.id = sm.user_id
         WHERE sm.session_id = ? ORDER BY sm.joined_at, sm.user_id`,
     )
     .bind(id)
-    .all<{ user_id: number; phone: string; pseudo: string | null; joined_at: string; left_at: string | null; must_change_password: number }>();
+    .all<{ user_id: number; phone: string; pseudo: string | null; joined_at: string; left_at: string | null; must_change_password: number; initial_points: number }>();
   return c.json(
     rows.results.map((m) => ({
       userId: m.user_id,
@@ -205,6 +205,7 @@ adminRoutes.get("/sessions/:id/members", async (c) => {
       joinedAt: m.joined_at,
       leftAt: m.left_at,
       neverLoggedIn: m.must_change_password === 1,
+      initialPoints: m.initial_points,
     })),
   );
 });
@@ -352,6 +353,23 @@ adminRoutes.patch("/matches/:id", async (c) => {
   await recomputeMatch(db, id);
   const row = await db.prepare("SELECT * FROM matches WHERE id = ?").bind(id).first<Record<string, unknown>>();
   return c.json(Object.fromEntries(Object.entries(row ?? {}).map(([k, v]) => [camel(k), v])));
+});
+
+/** Score de départ d'un membre (reprise d'un autre site) : nombre fini, ±100 000, arrondi au centième. */
+adminRoutes.patch("/sessions/:id/members/:userId", async (c) => {
+  const id = paramId(c.req.param("id"));
+  const userId = paramId(c.req.param("userId"));
+  const body = await readJson(c.req.raw);
+  const v = body.initial_points;
+  if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > 100_000) {
+    throw bad("invalid_initial_points", "Score de départ invalide");
+  }
+  const points = Math.round(v * 100) / 100;
+  const r = await c.env.DB.prepare("UPDATE session_members SET initial_points = ? WHERE session_id = ? AND user_id = ?")
+    .bind(points, id, userId)
+    .run();
+  if (r.meta.changes === 0) throw new ApiError(404, "not_found", "Membre inconnu");
+  return c.json({ userId, initialPoints: points });
 });
 
 adminRoutes.delete("/sessions/:id/members/:userId", async (c) => {

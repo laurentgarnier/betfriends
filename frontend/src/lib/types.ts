@@ -192,6 +192,8 @@ export type AdminMember = {
   joinedAt: string;
   leftAt: string | null;
   neverLoggedIn: boolean;
+  /** Score de départ (reprise d'un autre site), ajouté au classement général. */
+  initialPoints: number;
 };
 export type AddMemberResponse = { userId: number; phone: string; created: boolean; password?: string };
 export type AdminUser = {

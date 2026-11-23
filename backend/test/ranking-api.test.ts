@@ -90,6 +90,28 @@ describe("classements, stats et direct", () => {
     expect((await ranking("", bob.token)).lanterne).toBeNull();
   });
 
+  it("score de départ : ajouté au classement général et aux stats, pas au classement d'une journée", async () => {
+    const a = await match(1, nowPlus(-3000));
+    await pred(alice.id, a, 1, 0);
+    await score(admin, a, 1, 0); // alice 94
+    const r = await send("PATCH", `/admin/sessions/${sid}/members/${carol.id}`, { initial_points: 120.456 }, admin);
+    expect(r.status).toBe(200);
+    expect(await json(r)).toEqual({ userId: carol.id, initialPoints: 120.46 });
+    expect(brief((await ranking()).rows)).toEqual([["carol", 1, 120.46], ["alice", 2, 94], ["bob", 3, 0]]);
+    expect(brief((await ranking("?live=1")).rows)[0]).toEqual(["carol", 1, 120.46]);
+    expect(brief((await ranking("?matchday=1")).rows)[0]).toEqual(["alice", 1, 94]);
+    const members = await json(await send("GET", `/admin/sessions/${sid}/members`, undefined, admin));
+    expect(members.find((m: { userId: number }) => m.userId === carol.id).initialPoints).toBe(120.46);
+    const stats = await json(await api(`/sessions/${sid}/stats/${carol.id}`, {}, carol.token));
+    expect(stats).toMatchObject({ total: 120.46, rank: 1 });
+
+    for (const bad of ["12", null, Infinity, 1e6]) {
+      expect((await send("PATCH", `/admin/sessions/${sid}/members/${carol.id}`, { initial_points: bad }, admin)).status).toBe(400);
+    }
+    expect((await send("PATCH", `/admin/sessions/${sid}/members/999999`, { initial_points: 1 }, admin)).status).toBe(404);
+    expect((await send("PATCH", `/admin/sessions/${sid}/members/${carol.id}`, { initial_points: 1 }, alice.token)).status).toBe(403);
+  });
+
   it("stats : participation, exacts par rareté, X2 utilisés", async () => {
     const A = await match(1, nowPlus(-5000), 1, 2);
     const B = await match(2, nowPlus(-3000), 3, 1);
