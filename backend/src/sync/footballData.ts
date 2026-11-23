@@ -83,8 +83,7 @@ async function batchAll(db: D1Database, stmts: D1PreparedStatement[]): Promise<v
 }
 
 /** Saison de repli : année du dernier 1er août (UTC). */
-function provisionalSeason(): number {
-  const now = new Date();
+export function provisionalSeason(now = new Date()): number {
   const y = now.getUTCFullYear();
   return now.getTime() >= Date.UTC(y, 7, 1) ? y : y - 1;
 }
@@ -120,7 +119,16 @@ export async function ensureCompetition(env: Env, code: string, f?: Fetch): Prom
     await logSync(db, job, false, errorDetail(e));
     return season;
   }
+  const known = await db
+    .prepare(
+      `SELECT EXISTS (SELECT 1 FROM competitions WHERE code = ?1 AND season = ?2)
+          AND EXISTS (SELECT 1 FROM matches WHERE competition_code = ?1 AND season = ?2) AS ok`,
+    )
+    .bind(code, season)
+    .first<{ ok: number }>();
   await upsertCompetition(db, code, season, comp.name ?? LEAGUES[code]?.name ?? code, comp.currentSeason.currentMatchday ?? null);
+  // déjà importée : la synchro quotidienne la tient à jour, pas de synchro complète dans la requête HTTP
+  if (known?.ok) return season;
   await syncTeams(env, code, season, f);
   await syncMatches(env, code, season, undefined, f);
   await syncStandings(env, code, season, f);

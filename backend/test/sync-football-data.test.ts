@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ensureCompetition, syncMatches, syncStandings, syncTeams, type Fetch } from "../src/sync/footballData";
+import { ensureCompetition, provisionalSeason, syncMatches, syncStandings, syncTeams, type Fetch } from "../src/sync/footballData";
 import competitionFixture from "./fixtures/football-data-competition.json";
 import matchesFixture from "./fixtures/football-data-matches.json";
 import standingsFixture from "./fixtures/football-data-standings.json";
@@ -112,14 +112,36 @@ describe("synchro football-data.org", () => {
     // fetch global = celui de test/no-network.ts : il échoue ; la création de session passe quand même
     const admin = await createAdmin();
     const session = await createSession(admin);
-    expect(session.season).toBe(2026);
-    expect(await env.DB.prepare("SELECT name, enabled FROM competitions WHERE code = 'FL1' AND season = 2026").first()).toEqual({
-      name: "Ligue 1", enabled: 1,
-    });
+    // règle provisoire recalculée ici (indépendante de la date d'exécution) : année du dernier 1er août UTC
+    const now = new Date();
+    const y = now.getUTCFullYear();
+    const expected = now.getTime() >= Date.UTC(y, 7, 1) ? y : y - 1;
+    expect(session.season).toBe(expected);
+    expect(
+      await env.DB.prepare("SELECT name, enabled FROM competitions WHERE code = 'FL1' AND season = ?").bind(expected).first(),
+    ).toEqual({ name: "Ligue 1", enabled: 1 });
     const errs = (await logs()).filter((l) => l.job === "referentiel:FL1");
     expect(errs).toHaveLength(1);
     expect(errs[0].ok).toBe(0);
     expect(errs[0].detail).toContain("réseau désactivé en test");
+  });
+
+  it("saison provisoire : année du dernier 1er août UTC", () => {
+    expect(provisionalSeason(new Date("2027-07-31T23:59:59Z"))).toBe(2026);
+    expect(provisionalSeason(new Date("2027-08-01T00:00:00Z"))).toBe(2027);
+    expect(provisionalSeason(new Date("2026-11-23T12:00:00Z"))).toBe(2026);
+  });
+
+  it("2e création de session sur la même ligue : seul l'appel compétition, pas de synchro complète", async () => {
+    const admin = await createAdmin();
+    await withGlobalFetch(fakeFetch(), () => createSession(admin));
+    await env.DB.prepare("UPDATE competitions SET enabled = 0 WHERE code = 'FL1'").run();
+    const second = fakeFetch({ mutate: (ms) => { ms[9].utcDate = "2026-08-21T19:45:00Z"; } });
+    const s2 = await withGlobalFetch(second, () => createSession(admin, 1, 10, "Les collègues"));
+    expect(s2.season).toBe(2026);
+    expect(second.calls.map((c) => c.url.pathname)).toEqual(["/v4/competitions/FL1"]);
+    expect((await matchRow(544010))!.kickoff_utc).toBe("2026-08-21T15:00:00Z"); // calendrier non resynchronisé
+    expect(await env.DB.prepare("SELECT enabled FROM competitions WHERE code = 'FL1' AND season = 2026").first()).toEqual({ enabled: 1 });
   });
 
   it("2e synchro : horaire modifié → kickoff_utc mis à jour", async () => {
