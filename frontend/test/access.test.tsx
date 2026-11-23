@@ -195,3 +195,21 @@ it("Reset affiche toujours le même message, même si l'API répond 400", async 
   fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
   await screen.findByText("Ta demande a été transmise à l'administrateur, il te communiquera un nouveau mot de passe");
 });
+
+it("lien d'invitation ouvert sur iPhone : l'aide à l'installation s'affiche au-dessus de la session", async () => {
+  Object.defineProperty(navigator, "userAgent", {
+    value: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1",
+    configurable: true,
+  });
+  try {
+    handlers["GET /join/abc"] = () => json(200, { name: "Les potes", competitionCode: "FL1", stake: "" });
+    open("#/join/abc");
+    expect(await screen.findByText("Installe l'appli en 3 gestes")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Se connecter" })).toBeTruthy();
+    expect(localStorage.getItem("bf.installShown")).toBe("1"); // pas de seconde invitation après la connexion
+    fireEvent.click(screen.getByRole("button", { name: "Plus tard" }));
+    await waitFor(() => expect(screen.queryByText("Installe l'appli en 3 gestes")).toBeNull());
+  } finally {
+    Object.defineProperty(navigator, "userAgent", { value: "jsdom", configurable: true });
+  }
+});

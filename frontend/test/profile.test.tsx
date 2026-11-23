@@ -121,3 +121,14 @@ it("se déconnecter ramène à la connexion", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Se déconnecter" }));
   await waitFor(() => expect(location.hash).toBe("#/login"));
 });
+
+it("rubrique Appli : ouvre l'aide à l'installation ; masquée quand l'appli est installée", async () => {
+  const { unmount } = open(baseMe());
+  fireEvent.click(await screen.findByRole("button", { name: /Installer l'appli sur ce téléphone/ }));
+  expect(await screen.findByText("L'appli s'installe sur ton téléphone")).toBeTruthy(); // ordinateur (jsdom)
+  unmount();
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("standalone"), media: q, addEventListener() {}, removeEventListener() {} }));
+  open(baseMe());
+  await screen.findByText("Mes sessions");
+  expect(screen.queryByRole("button", { name: /Installer l'appli/ })).toBeNull();
+});

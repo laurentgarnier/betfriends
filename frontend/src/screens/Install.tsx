@@ -1,21 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
+import { InstallGuide } from "../components/InstallGuide";
+import { useInstallMode } from "../lib/install";
 
-type InstallEvent = Event & { prompt(): Promise<void> };
+export { resetInstallForTests } from "../lib/install";
+
 const KEY = "bf.installShown";
-
-// L'événement peut arriver avant la connexion : on le garde dès le chargement du module.
-let deferred: InstallEvent | null = null;
-if (typeof window !== "undefined") {
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
-    deferred = e as InstallEvent;
-  });
-}
-
-/** Réinitialise l'événement mémorisé (tests uniquement). */
-export function resetInstallForTests(): void {
-  deferred = null;
-}
 
 function alreadyShown(): boolean {
   try {
@@ -24,82 +13,30 @@ function alreadyShown(): boolean {
     return false;
   }
 }
-function markShown(): void {
+export function markInstallShown(): void {
   try {
     localStorage.setItem(KEY, "1");
   } catch {
     // tant pis : l'invitation pourra se réafficher
   }
 }
-function isStandalone(): boolean {
-  try {
-    return window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-  } catch {
-    return false;
-  }
-}
-function isIosSafari(): boolean {
-  const ua = navigator.userAgent;
-  return /iPhone|iPad/.test(ua) && !/CriOS|FxiOS/.test(ua);
-}
 
-/** Invitation « Ajouter à l'écran d'accueil », affichée une seule fois (monté après la première connexion réussie). */
+/**
+ * Invitation à installer, affichée une fois après la première connexion réussie (si l'aide n'a pas déjà été
+ * vue sur la page d'invitation). Sur ordinateur, rien : l'aide reste accessible depuis le Profil.
+ */
 export function Install() {
-  const [mode, setMode] = useState<"ios" | "android" | null>(null);
-  const [event, setEvent] = useState<InstallEvent | null>(null);
-
+  const mode = useInstallMode();
+  const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (alreadyShown() || isStandalone()) return;
-    if (isIosSafari()) {
-      setMode("ios");
-      markShown();
-      return;
-    }
-    const show = (e: InstallEvent) => {
-      setEvent(e);
-      setMode("android");
-      markShown();
-    };
-    if (deferred) show(deferred);
-    const on = (e: Event) => {
-      e.preventDefault();
-      show(e as InstallEvent);
-    };
-    window.addEventListener("beforeinstallprompt", on);
-    return () => window.removeEventListener("beforeinstallprompt", on);
-  }, []);
-
-  if (!mode) return null;
-  const close = () => {
-    setMode(null);
-    setEvent(null);
-  };
-  const install = async () => {
-    try {
-      await event?.prompt();
-    } finally {
-      close();
-    }
-  };
-
+    if (open || alreadyShown() || mode === "installed" || mode === "desktop") return;
+    setOpen(true);
+    markInstallShown();
+  }, [mode, open]);
+  if (!open || mode === "installed") return null;
   return (
-    <div class="install" role="dialog" aria-label="Ajouter à l'écran d'accueil">
-      <strong>Ajouter à l'écran d'accueil</strong>
-      {mode === "ios" ? (
-        <p>Dans Safari, touche Partager puis « Sur l'écran d'accueil » : Partager → Sur l'écran d'accueil.</p>
-      ) : (
-        <p>Installe BetFriends pour y accéder comme une application.</p>
-      )}
-      <div class="install-actions">
-        {mode === "android" && (
-          <button type="button" class="btn" onClick={install}>
-            Installer
-          </button>
-        )}
-        <button type="button" class="btn secondary" onClick={close}>
-          Plus tard
-        </button>
-      </div>
+    <div class="install" role="dialog" aria-label="Installer l'appli">
+      <InstallGuide mode={mode} onClose={() => setOpen(false)} />
     </div>
   );
 }

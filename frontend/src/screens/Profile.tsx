@@ -1,10 +1,12 @@
 import { useEffect, useState } from "preact/hooks";
 import { Crest } from "../components/Crest";
+import { InstallGuide } from "../components/InstallGuide";
 import { Layout } from "../components/Layout";
 import { Sheet } from "../components/Sheet";
 import { showToast } from "../components/Toast";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useInstallMode } from "../lib/install";
 import { rankLabel } from "../lib/format";
 import { useAsync } from "../lib/hooks";
 import { leagueName } from "../lib/leagues";
@@ -166,6 +168,24 @@ function PasswordForm({ onChange }: { onChange: (m: Me) => void }) {
   );
 }
 
+/** Rubrique « Appli » : rouvre l'aide à l'installation adaptée au téléphone ; masquée une fois l'appli installée. */
+function InstallEntry() {
+  const mode = useInstallMode();
+  const [open, setOpen] = useState(false);
+  if (mode === "installed") return null;
+  return (
+    <section class="card">
+      <h2>Appli</h2>
+      <button type="button" class="row-btn install-entry" onClick={() => setOpen(true)}>
+        <span class="row-title">📲 Installer l'appli sur ce téléphone</span>
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)}>
+        <InstallGuide mode={mode} onClose={() => setOpen(false)} closeLabel="Fermer" />
+      </Sheet>
+    </section>
+  );
+}
+
 export function Profile() {
   const { me, setMe, logout } = useAuth();
   const { session, sessions, select } = useSelectedSession();
@@ -202,6 +222,7 @@ export function Profile() {
             </ul>
           </section>
         )}
+        <InstallEntry />
         <button
           type="button"
           class="btn secondary"

@@ -70,25 +70,115 @@
   position: fixed;
   left: 12px;
   right: 12px;
-  bottom: 12px;
+  bottom: calc(76px + env(safe-area-inset-bottom)); /* au-dessus de la barre d'onglets */
   z-index: 50;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
+  max-width: 456px;
+  margin: 0 auto;
+  border-radius: 16px;
+  background: var(--card);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
 }
-.install p {
-  margin: 0;
-}
-.install-actions {
+/* Aide à l'installation */
+.ig {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1.5px solid var(--accent);
+  border-radius: 16px;
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
 }
-.install-actions .btn {
-  flex: 1;
+.ig.warn {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--card));
+  color: var(--text);
+}
+.ig-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.ig-text {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.ig-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ig-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.ig-n {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+.ig.warn .ig-n {
+  background: var(--danger);
+  color: #fff;
+}
+.ig-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: #0a84ff; /* bleu des icônes Safari / Chrome */
+  vertical-align: middle;
+}
+.ig .btn.danger {
+  background: var(--danger);
+  color: #fff;
+}
+/* flèche qui rebondit vers le bouton Partager de Safari, en bas au centre */
+.ig-arrow {
+  position: fixed;
+  left: 50%;
+  bottom: 6px;
+  z-index: 60;
+  transform: translateX(-50%);
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--accent);
+  animation: ig-bounce 1s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes ig-bounce {
+  0%,
+  100% {
+    transform: translate(-50%, 0);
+  }
+  50% {
+    transform: translate(-50%, 8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ig-arrow {
+    animation: none;
+  }
+}
+.join-install {
+  margin-bottom: 12px;
 }

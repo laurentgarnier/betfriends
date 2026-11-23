@@ -15,7 +15,11 @@
 - ✅ **Thème clair et thème sombre**, qui suivent automatiquement le réglage du téléphone / ordinateur (`prefers-color-scheme`), sans réglage dans l'application.
 - ✅ Heures affichées en heure de Paris, format « sam. 29/11 · 21:00 ».
 - ✅ Hors ligne : le service worker met en cache l'application et les dernières données consultées ; la saisie de pronos exige d'être en ligne (message explicite sinon).
-- ✅ Invitation à installer l'application (« Ajouter à l'écran d'accueil ») après la première connexion, avec les instructions iPhone (Partager → Sur l'écran d'accueil).
+- ✅ **Aide à l'installation** adaptée au téléphone (aucun navigateur ne permet d'installer sans geste du joueur) :
+  - Android (Chrome & co) : bouton « Installer BetFriends » qui ouvre la fenêtre d'installation du navigateur ; sans elle, les gestes du menu ⋮ (« Installer l'application » / « Ajouter à l'écran d'accueil ») ;
+  - iPhone dans Safari : 3 gestes numérotés avec les icônes de Safari (Partager → « Sur l'écran d'accueil » → « Ajouter ») et une flèche animée vers le bouton Partager en bas de l'écran ;
+  - lien ouvert dans une appli (WhatsApp, Messenger, Instagram…) ou un autre navigateur iPhone : carte rouge « Ouvre ce lien dans Safari » (« dans Chrome » sur Android) avec bouton « Copier le lien » ;
+  - où : en haut de la **page du lien d'invitation**, avant la connexion ; sinon une fois après la première connexion (si elle n'a pas été vue sur l'invitation) ; et à tout moment depuis **Profil → Appli → « Installer l'appli sur ce téléphone »**. Rien quand l'appli est déjà installée ; « Plus tard » la masque.
 
 ## 2. Navigation
 
