@@ -4,7 +4,7 @@ import { homeOdds } from "../src/domain/homeOdds";
 import type { Fetch } from "../src/sync/footballData";
 import { syncOdds } from "../src/sync/odds";
 import oddsFixture from "./fixtures/odds-ligue1.json";
-import { createAdmin } from "./helpers";
+import { countingDb, createAdmin } from "./helpers";
 import { createSession, resetDb } from "./game";
 
 type Event = (typeof oddsFixture)[number];
@@ -219,6 +219,25 @@ describe("cotes", () => {
     expect(await syncOdds(env, "FL1", now, fake)).toEqual({ updated: 0, fallback: 0 });
     expect((await oddsOf(a))!.odds_home).toBeNull();
     expect((await oddsOf(b))!.odds_home).toBeNull();
+  });
+
+  it("10 événements inconnus + 20 cotes maison : nombre de requêtes D1 borné", async () => {
+    const now = new Date();
+    const teams = [PSG, OM, OL, ASM, OTHER];
+    let h = 1;
+    for (const a of teams) for (const b of teams) if (a !== b) await seed(season, a, b, plus(now, h++));
+    for (let i = 1; i <= 6; i++) await seed(season, PSG, OL, plus(now, -24 * i), { status: "FINISHED", hs: 2, as: 0 });
+    const fake = fakeFetch({
+      mutate: (e) => {
+        const model = e[0];
+        e.length = 0;
+        for (let i = 0; i < 10; i++) e.push({ ...structuredClone(model), id: `x${i}`, home_team: `Inconnu ${String.fromCharCode(97 + i)}`, away_team: "Nulle Part" });
+      },
+    });
+    const { db, calls } = countingDb(env.DB);
+    expect(await syncOdds({ ...env, DB: db }, "FL1", now, fake)).toEqual({ updated: 0, fallback: 20 });
+    expect(calls.n).toBeLessThanOrEqual(15);
+    expect((await logs()).filter((l) => l.job === "odds:FL1" && l.detail?.startsWith("club inconnu"))).toHaveLength(10);
   });
 
   it("ODDS_API_KEY absente : aucun appel, journalisé, fallback exécuté", async () => {

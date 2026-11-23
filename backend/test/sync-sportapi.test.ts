@@ -4,7 +4,7 @@ import { normalizeStats } from "../src/domain/teamNames";
 import type { Fetch } from "../src/sync/footballData";
 import { syncLive } from "../src/sync/sportApi";
 import fixturesFixture from "./fixtures/sportapi-fixtures-date.json";
-import { createAdmin } from "./helpers";
+import { countingDb, createAdmin } from "./helpers";
 import { addMember, createSession, json, pointsOf, pred, resetDb, send } from "./game";
 
 type Fixture = (typeof fixturesFixture.data)[number] & { minute: number | string | null; status: string; home_score: number | null; away_score: number | null };
@@ -293,6 +293,38 @@ describe("direct SportAPI", () => {
     expect(await syncLive(env, now, f)).toEqual({ called: true, updated: 9 });
     expect(normalizeStats.calls).toBeLessThanOrEqual(2 * inRange + poolNames);
     for (const id of ids) expect(await matchRow(id)).toMatchObject({ status: "LIVE", live_minute: "30", home_score: 1, away_score: 0 });
+  });
+
+  it("20 matchs modifiés + 10 non trouvés : nombre de requêtes D1 borné", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 63);
+    const s = await createSession(admin, 1, 10, "Autre");
+    const alice = await addMember(admin, s.id, "0611111111", "alice");
+    const bob = await addMember(admin, s.id, "0622222222", "bob");
+    const words = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliett", "Kilo"];
+    await env.DB.batch(words.map((w, i) => env.DB.prepare("INSERT INTO teams (id, name, short_name) VALUES (?, ?, ?)").bind(200 + i, `${w} FC`, w)));
+    const fixtures: Fixture[] = [];
+    const found: number[] = [];
+    let n = 0;
+    for (let h = 0; h < 6; h++) {
+      for (let a = 6; a < 11; a++) {
+        const id = await seed(season, 200 + h, 200 + a, kickoff);
+        if (n++ >= 20) continue; // 10 matchs sans fixture
+        found.push(id);
+        await pred(alice.id, id, 1, 0);
+        await pred(bob.id, id, 2, 2);
+        fixtures.push({
+          id: `real${id}`, league_id: "fra_ligue_1", kickoff_utc: kickoff, status: "LIVE", minute: 30,
+          home_team: words[h], away_team: words[a], home_score: 1, away_score: 0,
+        });
+      }
+    }
+    const f = (async () => Response.json({ success: true, data: fixtures })) as unknown as Fetch;
+    const { db, calls } = countingDb(env.DB);
+    expect(await syncLive({ ...env, DB: db }, now, f)).toEqual({ called: true, updated: 20 });
+    expect(calls.n).toBeLessThanOrEqual(15);
+    for (const id of found) expect((await pointsOf(id)).map((p) => p.exact_ok)).toEqual([1, 0]);
+    expect((await logs()).filter((l) => l.job === "live" && l.ok === 0 && l.detail?.startsWith("match non trouvé"))).toHaveLength(10);
   });
 
   it("erreur HTTP ou réseau → journalisée, pas d'exception", async () => {

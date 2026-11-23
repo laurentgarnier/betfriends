@@ -27,6 +27,42 @@ export function nowPlus(minutes: number): string {
   return new Date(Date.now() + minutes * 60000).toISOString();
 }
 
+/**
+ * Enveloppe env.DB et compte les requêtes D1 réellement exécutées (first / all / run / raw des requêtes
+ * préparées, db.batch, db.exec). prepare et bind ne sont pas comptés : ils ne font pas d'aller-retour D1.
+ */
+export function countingDb(db: D1Database): { db: D1Database; calls: { n: number } } {
+  const calls = { n: 0 };
+  const wrap = (s: D1PreparedStatement): D1PreparedStatement => {
+    const target = s as unknown as Record<string, (...a: unknown[]) => unknown>;
+    for (const k of ["first", "all", "run", "raw"]) {
+      const orig = target[k].bind(s);
+      target[k] = (...a: unknown[]) => {
+        calls.n++;
+        return orig(...a);
+      };
+    }
+    const bind = s.bind.bind(s);
+    s.bind = (...a: unknown[]) => wrap(bind(...a));
+    return s;
+  };
+  const proxy = new Proxy(db, {
+    get(t, p) {
+      if (p === "prepare") return (sql: string) => wrap(t.prepare(sql));
+      if (p === "batch" || p === "exec") {
+        const orig = (Reflect.get(t, p) as (...a: unknown[]) => unknown).bind(t);
+        return (...a: unknown[]) => {
+          calls.n++;
+          return orig(...a);
+        };
+      }
+      const v = Reflect.get(t, p) as unknown;
+      return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
+  return { db: proxy, calls };
+}
+
 let matchCounter = 1000;
 
 export async function seedMatch(m: {

@@ -5,7 +5,7 @@ import competitionFixture from "./fixtures/football-data-competition.json";
 import matchesFixture from "./fixtures/football-data-matches.json";
 import standingsFixture from "./fixtures/football-data-standings.json";
 import teamsFixture from "./fixtures/football-data-teams.json";
-import { createAdmin, nowPlus } from "./helpers";
+import { countingDb, createAdmin, nowPlus } from "./helpers";
 import { addMember, createSession, pointsOf, pred, resetDb, send } from "./game";
 
 type FdMatch = (typeof matchesFixture.matches)[number] & { status: string; score: { fullTime: { home: number | null; away: number | null } } };
@@ -231,6 +231,24 @@ describe("synchro football-data.org", () => {
       mutate: (ms) => { ms[9].status = "FINISHED"; ms[9].score.fullTime = { home: 2, away: 0 }; },
     }));
     expect(await matchRow(544010)).toMatchObject({ status: "FINISHED", home_score: 2, away_score: 0, score_source: "football-data" });
+  });
+
+  it("9 matchs terminés + 3 statuts inconnus : nombre de requêtes D1 borné", async () => {
+    const admin = await createAdmin();
+    const { id: sid } = await withGlobalFetch(fakeFetch(), () => createSession(admin));
+    const alice = await addMember(admin, sid, "0610000000", "alice");
+    const ids = matchesFixture.matches.slice(9, 18).map((m) => m.id);
+    for (const id of ids) await pred(alice.id, id, 2, 1);
+    const { db, calls } = countingDb(env.DB);
+    await syncMatches({ ...env, DB: db }, "FL1", 2026, undefined, fakeFetch({
+      mutate: (ms) => {
+        for (const m of ms.slice(9, 18)) Object.assign(m, { utcDate: nowPlus(-120), status: "FINISHED", score: { fullTime: { home: 2, away: 1 } } });
+        for (const m of ms.slice(0, 3)) m.status = "ABANDONED";
+      },
+    }));
+    expect(calls.n).toBeLessThanOrEqual(15);
+    for (const id of ids) expect((await pointsOf(id)).map((p) => p.exact_ok)).toEqual([1]);
+    expect((await logs()).filter((l) => l.ok === 0 && l.detail?.startsWith("statut inconnu"))).toHaveLength(3);
   });
 
   it("réponse HTTP 429 → sync_log.ok = 0, aucune exception", async () => {

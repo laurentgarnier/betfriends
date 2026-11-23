@@ -1,8 +1,8 @@
 import { LEAGUES } from "../domain/competitions";
 import { fromFootballData, type MatchStatus } from "../domain/status";
 import type { Env } from "../env";
-import { recomputeMatch } from "../services/points";
-import { logSync } from "./log";
+import { recomputeMatches } from "../services/points";
+import { logStatement, logSync } from "./log";
 
 export type Fetch = typeof fetch;
 
@@ -197,17 +197,18 @@ export async function syncMatches(env: Env, code: string, season: number, opts?:
     const seenTeams = new Set<number>();
     const matchStmts: D1PreparedStatement[] = [];
     const changed: number[] = [];
+    const logStmts: D1PreparedStatement[] = []; // alertes écrites avec le reste, sans requête par ligne
 
     for (const m of matches) {
       let status: MatchStatus;
       try {
         status = fromFootballData(m.status);
       } catch {
-        await logSync(db, job, false, `statut inconnu « ${m.status} » match ${m.id}`);
+        logStmts.push(logStatement(db, job, false, `statut inconnu « ${m.status} » match ${m.id}`));
         continue;
       }
       if (m.homeTeam?.id == null || m.awayTeam?.id == null || m.matchday == null) {
-        await logSync(db, job, false, `match ${m.id} incomplet (clubs ou journée inconnus)`);
+        logStmts.push(logStatement(db, job, false, `match ${m.id} incomplet (clubs ou journée inconnus)`));
         continue;
       }
       for (const t of [m.homeTeam, m.awayTeam]) {
@@ -245,7 +246,7 @@ export async function syncMatches(env: Env, code: string, season: number, opts?:
         // score final SportAPI : football-data (retardé) ne sert que de contrôle
         newStatus = ex.status;
         if (status === "FINISHED" && hasScore && (fh !== ex.home_score || fa !== ex.away_score)) {
-          await logSync(db, job, false, `écart de score match ${m.id}`);
+          logStmts.push(logStatement(db, job, false, `écart de score match ${m.id}`));
         }
       } else if (ex.score_source === "sportapi" && ex.status === "LIVE" && status !== "FINISHED") {
         // direct SportAPI en cours : football-data, en retard, ne le fait pas reculer
@@ -275,8 +276,8 @@ export async function syncMatches(env: Env, code: string, season: number, opts?:
       if (scoreOrStatusChanged) changed.push(m.id);
     }
 
-    await batchAll(db, [...teamStmts, ...matchStmts]);
-    for (const id of changed) await recomputeMatch(db, id);
+    await batchAll(db, [...teamStmts, ...matchStmts, ...logStmts]);
+    await recomputeMatches(db, changed);
     return `${matches.length} matchs reçus, ${changed.length} recalculés`;
   });
 }

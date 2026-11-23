@@ -1,9 +1,9 @@
 import { fromSportApi, type MatchStatus } from "../domain/status";
 import { prepareTeamPool, type TeamPool } from "../domain/teamNames";
 import type { Env } from "../env";
-import { recomputeMatch } from "../services/points";
+import { recomputeMatches } from "../services/points";
 import type { Fetch } from "./footballData";
-import { logSync } from "./log";
+import { logStatement, logSync } from "./log";
 
 const BASE_URL = "https://sportapi.ai/api";
 const JOB = "live";
@@ -110,8 +110,8 @@ async function applyFixtures(db: D1Database, window: WindowMatch[], allFixtures:
   const rangeTo = Math.max(...kickoffs) + KICKOFF_TOLERANCE_MS;
   const fixtures = allFixtures
     .filter((fx) => typeof fx?.home_team === "string" && typeof fx.away_team === "string")
-    .map((fx) => ({ fx, t: Date.parse(fx.kickoff_utc) }))
-    .filter(({ t }) => t >= rangeFrom && t <= rangeTo);
+    .map((fx) => ({ fx, at: Date.parse(fx.kickoff_utc) }))
+    .filter(({ at }) => at >= rangeFrom && at <= rangeTo);
 
   const pools = new Map<string, Pool>();
   async function poolOf(code: string, season: number): Promise<Pool> {
@@ -154,18 +154,18 @@ async function applyFixtures(db: D1Database, window: WindowMatch[], allFixtures:
     }`;
     const found = fixtures
       .filter(
-        ({ fx, t }) =>
-          Math.abs(t - kickoff) <= KICKOFF_TOLERANCE_MS &&
+        ({ fx, at }) =>
+          Math.abs(at - kickoff) <= KICKOFF_TOLERANCE_MS &&
           pool.teams.find(fx.home_team)?.id === m.home_team_id &&
           pool.teams.find(fx.away_team)?.id === m.away_team_id,
       )
       .map(({ fx }) => fx);
     if (found.length === 0) {
-      await logSync(db, JOB, false, `match non trouvé: ${label}`);
+      stmts.push(logStatement(db, JOB, false, `match non trouvé: ${label}`));
       continue;
     }
     if (found.length > 1) {
-      await logSync(db, JOB, false, `ambigu: ${label} (${found.length} fixtures)`);
+      stmts.push(logStatement(db, JOB, false, `ambigu: ${label} (${found.length} fixtures)`));
       continue;
     }
     const fx = found[0];
@@ -183,7 +183,7 @@ async function applyFixtures(db: D1Database, window: WindowMatch[], allFixtures:
     try {
       status = fromSportApi(fx.status);
     } catch (e) {
-      await logSync(db, JOB, false, `${errorDetail(e)} (${label})`);
+      stmts.push(logStatement(db, JOB, false, `${errorDetail(e)} (${label})`));
       continue;
     }
     const rawMinute = fx.minute == null ? "" : String(fx.minute).trim();
@@ -207,6 +207,6 @@ async function applyFixtures(db: D1Database, window: WindowMatch[], allFixtures:
   }
 
   if (stmts.length > 0) await db.batch(stmts);
-  for (const id of changed) await recomputeMatch(db, id);
+  await recomputeMatches(db, changed);
   return updated;
 }
