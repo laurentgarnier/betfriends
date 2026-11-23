@@ -3,6 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "./api";
 import { useAuth } from "./auth";
+import { useRoute } from "./router";
 import type { JoinInfo, MeSession } from "./types";
 
 const SESSION_KEY = "bf.session";
@@ -52,11 +53,17 @@ export function SessionProvider({ children }: { children: ComponentChildren }) {
   const { me } = useAuth();
   const [chosen, setChosen] = useState<number | null>(readStored);
   const all = me?.sessions;
-  const sessions = useMemo(() => all?.filter((s) => !s.left) ?? EMPTY, [all]);
-  const sessionsRef = useRef(sessions);
-  sessionsRef.current = sessions;
-  // par défaut, la session la plus récente (id le plus grand) ; /me n'indique pas si une session est close
-  const session = sessions.find((s) => s.id === chosen) ?? newest(sessions) ?? null;
+  // sessions en cours (ni quittées ni terminées) : les seules proposées partout…
+  const active = useMemo(() => all?.filter((s) => !s.left && !s.closed) ?? EMPTY, [all]);
+  // … sauf au Classement et aux Stats, où les sessions terminées restent consultables
+  const viewable = useMemo(() => all?.filter((s) => !s.left) ?? EMPTY, [all]);
+  const { path } = useRoute();
+  const withFinished = path.startsWith("/ranking") || path.startsWith("/stats");
+  const sessions = withFinished ? viewable : active;
+  const sessionsRef = useRef(active);
+  sessionsRef.current = active;
+  // la session choisie si elle est proposée sur cet écran, sinon la plus récente en cours (id le plus grand)
+  const session = sessions.find((s) => s.id === chosen) ?? newest(active) ?? newest(sessions) ?? null;
 
   const select = useCallback((id: number) => {
     setChosen(id);

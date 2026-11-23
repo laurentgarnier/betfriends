@@ -1,6 +1,10 @@
 import type { ComponentChildren } from "preact";
+import { createPortal } from "preact/compat";
 
-/** dismissible = false : toucher le fond ne ferme pas le volet (fermeture par un bouton seulement). */
+/**
+ * Volet du bas. Rendu dans <body> : ouvert depuis l'en-tête (contexte d'empilement propre), il passerait
+ * sinon sous la barre d'onglets. dismissible = false : toucher le fond ne ferme pas le volet.
+ */
 export function Sheet({
   open,
   onClose,
@@ -13,11 +17,12 @@ export function Sheet({
   children: ComponentChildren;
 }) {
   if (!open) return null;
-  return (
+  return createPortal(
     <div class="sheet-backdrop" onClick={dismissible ? onClose : undefined}>
       <div class="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

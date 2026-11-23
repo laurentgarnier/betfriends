@@ -91,6 +91,10 @@ describe("admin", () => {
     expect(again.status).toBe(200);
     expect((await json(await api("/me", {}, tok))).sessions[0].left).toBe(false);
     expect((await api(`/sessions/${s.id}`, {}, tok)).status).toBe(200);
+    // /me indique aussi si la session est terminée (clôturée)
+    expect((await json(await api("/me", {}, tok))).sessions[0].closed).toBe(false);
+    await env.DB.prepare("UPDATE sessions SET closed_at = ? WHERE id = ?").bind(new Date().toISOString(), s.id).run();
+    expect((await json(await api("/me", {}, tok))).sessions[0].closed).toBe(true);
   });
 
   it("le lien d'invitation ne donne pas accès à une session dont on n'est pas membre", async () => {

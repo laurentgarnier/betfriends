@@ -14,7 +14,10 @@ export function Header({ extra }: { extra?: ComponentChildren }) {
   const multi = sessions.length > 1;
   const title = (
     <>
-      <span class="session-comp">{session ? leagueName(session.competitionCode) : ""}</span>
+      <span class="session-comp">
+        {session ? leagueName(session.competitionCode) : ""}
+        {session?.closed ? " · terminée" : ""}
+      </span>
       <span class="session-line">
         <span class="session-label">{session ? session.name : "BetFriends"}</span>
         {multi && (
@@ -52,6 +55,7 @@ export function Header({ extra }: { extra?: ComponentChildren }) {
                 }}
               >
                 {leagueShort(s.competitionCode)} · {s.name}
+                {s.closed && <span class="sheet-tag">terminée</span>}
               </button>
             </li>
           ))}

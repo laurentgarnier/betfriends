@@ -12,7 +12,7 @@ export async function buildMe(db: D1Database, userId: number) {
   if (!u) throw new ApiError(401, "unauthorized", "Authentification requise");
   const sessions = await db
     .prepare(
-      `SELECT s.id, s.name, s.competition_code, s.season, s.start_matchday, s.end_matchday, s.stake, m.left_at
+      `SELECT s.id, s.name, s.competition_code, s.season, s.start_matchday, s.end_matchday, s.stake, m.left_at, s.closed_at
          FROM session_members m JOIN sessions s ON s.id = m.session_id
         WHERE m.user_id = ? ORDER BY s.id`,
     )
@@ -26,6 +26,7 @@ export async function buildMe(db: D1Database, userId: number) {
       end_matchday: number;
       stake: string;
       left_at: string | null;
+      closed_at: string | null;
     }>();
   const favorites = await db
     .prepare("SELECT competition_code, team_id FROM favorite_teams WHERE user_id = ? ORDER BY competition_code")
@@ -46,6 +47,7 @@ export async function buildMe(db: D1Database, userId: number) {
       endMatchday: s.end_matchday,
       stake: s.stake,
       left: s.left_at !== null,
+      closed: s.closed_at !== null,
     })),
     favorites: favorites.results.map((f) => ({ competitionCode: f.competition_code, teamId: f.team_id })),
   };

@@ -20,6 +20,8 @@ export type MeSession = {
   endMatchday: number;
   stake: string;
   left: boolean;
+  /** Session terminée (clôturée) ; absent sur une API antérieure = considérée en cours. */
+  closed?: boolean;
 };
 export type Me = {
   id: number;

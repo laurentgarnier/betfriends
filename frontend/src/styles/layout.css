@@ -197,7 +197,7 @@ button.session-pick {
   background: var(--card);
   color: var(--text);
   border-radius: 16px 16px 0 0;
-  padding: 16px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -205,6 +205,14 @@ button.session-pick {
 .sheet h2 {
   margin: 0;
   font-size: 1.1rem;
+}
+.sheet-tag {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 .plain-list,
 .sheet-list {

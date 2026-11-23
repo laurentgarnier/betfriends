@@ -66,6 +66,35 @@ it("sélecteur visible avec deux sessions ; le choix est persisté", async () =>
   expect(screen.getByText("PL")).toBeTruthy(); // onglet « Ligue » = nom court
 });
 
+const DONE: MeSession = { ...S1, id: 4, name: "Saison passée", closed: true };
+
+it("Pronos : seules les sessions en cours sont proposées ; le volet s'ouvre au-dessus de la barre d'onglets", async () => {
+  localStorage.setItem("bf.session", "1");
+  open([S1, S2, S3, DONE]);
+  fireEvent.click(await screen.findByText("Les potes", { selector: ".session-label" }));
+  const sheet = await screen.findByRole("dialog");
+  expect(sheet.closest(".app-header")).toBeNull(); // rendu dans <body>, hors de l'en-tête
+  expect(screen.getByRole("button", { name: "PL · Bureau" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Saison passée/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Ancienne/ })).toBeNull();
+});
+
+it("Classement et Stats : les sessions terminées sont aussi proposées, marquées « terminée »", async () => {
+  localStorage.setItem("bf.session", "1");
+  open([S1, S2, S3, DONE], "#/ranking");
+  fireEvent.click(await screen.findByText("Les potes", { selector: ".session-label" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Saison passée/ }));
+  await screen.findByText("Saison passée", { selector: ".session-label" });
+  expect(screen.getByText(/terminée/, { selector: ".session-comp" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Ancienne/ })).toBeNull(); // quittée : jamais proposée
+});
+
+it("session terminée choisie au Classement : les Pronos repassent sur la plus récente en cours", async () => {
+  localStorage.setItem("bf.session", "4");
+  open([S1, S2, DONE], "#/pronos");
+  await screen.findByText("Bureau", { selector: ".session-label" });
+});
+
 it("sans choix persisté : la session la plus récente (id le plus grand)", async () => {
   open([S1, S2]);
   await screen.findByText("Bureau", { selector: ".session-label" });

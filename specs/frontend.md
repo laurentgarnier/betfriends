@@ -24,6 +24,7 @@
 ## 2. Navigation
 
 ✅ Barre d'onglets fixée en bas d'écran, toujours visible (5 onglets, + un 6ᵉ « Admin » en dernier pour l'admin) + en-tête **à plat** (sans bande de couleur) avec le **sélecteur de session** (▾ masqué si une seule session) et l'accès au profil par un avatar rond aux initiales du pseudo (deux premières lettres, en majuscules).
+- ✅ **Sélecteur de session** (en-tête, volet affiché au-dessus de la barre d'onglets) : seules les sessions **en cours** sont proposées (ni terminées, ni quittées), sauf aux écrans **Classement** et **Stats** qui proposent aussi les sessions **terminées** (étiquette « terminée », et « · terminée » sous le nom dans l'en-tête). Une session terminée choisie au Classement n'est pas reprise ailleurs : les autres écrans affichent la session en cours la plus récente.
 
 ```
 ┌───────────────────────────────┐
