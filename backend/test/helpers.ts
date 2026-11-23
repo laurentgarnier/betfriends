@@ -13,6 +13,12 @@ export async function loginAs(phone: string, password: string): Promise<string> 
   return ((await res.json()) as { token: string }).token;
 }
 
+/** Connexion d'un joueur dont le mot de passe provisoire est considéré comme déjà changé (must_change_password = 0). */
+export async function loginPlayer(phone: string, password: string): Promise<string> {
+  await env.DB.prepare("UPDATE users SET must_change_password = 0 WHERE phone = ?").bind(phone).run();
+  return loginAs(phone, password);
+}
+
 export async function createAdmin(): Promise<string> {
   const res = await api("/admin/bootstrap", {
     method: "POST",

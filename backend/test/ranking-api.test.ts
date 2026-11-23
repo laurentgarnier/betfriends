@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { api, createAdmin, loginAs, nowPlus, seedMatch } from "./helpers";
+import { api, createAdmin, loginPlayer, nowPlus, seedMatch } from "./helpers";
 import { addMember, createSession, json, pred, resetDb, score, send, x2 } from "./game";
 
 describe("classements, stats et direct", () => {
@@ -142,7 +142,7 @@ describe("classements, stats et direct", () => {
 
     const outsider = await json(await send("POST", "/admin/users", { phone: "0655555555" }, admin));
     expect((await api(`/sessions/${sid}/stats/${outsider.user.id}`, {}, alice.token)).status).toBe(404);
-    const tok = await loginAs("+33655555555", outsider.password);
+    const tok = await loginPlayer("+33655555555", outsider.password);
     expect((await api(`/sessions/${sid}/stats/${alice.id}`, {}, tok)).status).toBe(403);
   });
 

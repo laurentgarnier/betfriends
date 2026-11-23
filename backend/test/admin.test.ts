@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { api, createAdmin, loginAs, nowPlus, seedMatch } from "./helpers";
+import { api, createAdmin, loginAs, loginPlayer, nowPlus, seedMatch } from "./helpers";
 
 const post = (path: string, body: unknown, token?: string) =>
   api(path, { method: "POST", body: JSON.stringify(body) }, token);
@@ -31,7 +31,7 @@ describe("admin", () => {
 
   it("un joueur ne peut pas appeler /admin/*", async () => {
     const u = await json(await post("/admin/users", { phone: "0611111111" }, admin));
-    const player = await loginAs("+33611111111", u.password);
+    const player = await loginPlayer("+33611111111", u.password);
     expect((await post("/admin/users", { phone: "0622222222" }, player)).status).toBe(403);
     expect((await api("/admin/reset-requests", {}, player)).status).toBe(403);
     expect((await post("/admin/users", { phone: "0622222222" })).status).toBe(401);
@@ -83,7 +83,7 @@ describe("admin", () => {
   it("retrait puis réintégration d'un membre ; /me reflète left", async () => {
     const s = await newSession();
     const b = await json(await post(`/admin/sessions/${s.id}/members`, { phone: "0644444444" }, admin));
-    const tok = await loginAs("+33644444444", b.password);
+    const tok = await loginPlayer("+33644444444", b.password);
     expect((await api(`/admin/sessions/${s.id}/members/${b.userId}`, { method: "DELETE" }, admin)).status).toBe(204);
     expect((await json(await api("/me", {}, tok))).sessions[0].left).toBe(true);
     expect((await api(`/sessions/${s.id}`, {}, tok)).status).toBe(403);
@@ -100,7 +100,7 @@ describe("admin", () => {
     expect(await json(j)).toEqual({ name: "Les potes", competitionCode: "FL1", stake: "Un resto" });
     expect((await api("/join/inconnu")).status).toBe(404);
     const u = await json(await post("/admin/users", { phone: "0655555555" }, admin));
-    const tok = await loginAs("+33655555555", u.password);
+    const tok = await loginPlayer("+33655555555", u.password);
     expect((await api(`/sessions/${s.id}`, {}, tok)).status).toBe(403);
     expect((await api("/sessions/9999", {}, tok)).status).toBe(404);
   });
@@ -108,7 +108,7 @@ describe("admin", () => {
   it("GET /sessions/:id : membre (x2Left, pas d'inviteCode) et admin (inviteCode)", async () => {
     const s = await newSession();
     const b = await json(await post(`/admin/sessions/${s.id}/members`, { phone: "0666666666" }, admin));
-    const tok = await loginAs("+33666666666", b.password);
+    const tok = await loginPlayer("+33666666666", b.password);
     const g = await json(await api(`/sessions/${s.id}`, {}, tok));
     expect(g.x2Left).toBe(3);
     expect(g.status).toBe("upcoming");

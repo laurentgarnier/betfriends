@@ -124,6 +124,23 @@ describe("auth", () => {
     await loginAs("+33612345678", "autrepass");
   });
 
+  it("mot de passe provisoire : seuls GET /me, PATCH /me et la déconnexion sont permis", async () => {
+    await mkUser("+33612345678", "provisoire");
+    const t = await loginAs("+33612345678", "provisoire");
+    for (const [method, path] of [["GET", "/me/stats"], ["GET", "/live"], ["GET", "/sessions/1"], ["PUT", "/me/favorites/FL1"], ["GET", "/competitions/FL1/matches"]]) {
+      const r = await api(path, { method, ...(method === "PUT" ? { body: JSON.stringify({ team_id: null }) } : {}) }, t);
+      expect(r.status).toBe(403);
+      expect(((await r.json()) as any).error.code).toBe("must_change_password");
+    }
+    expect((await api("/me", {}, t)).status).toBe(200);
+    expect((await patch("/me", { password: "nouveaupass" }, t)).status).toBe(200);
+    expect((await api("/me/stats", {}, t)).status).toBe(200);
+    // déconnexion permise avec un mot de passe provisoire
+    await env.DB.prepare("UPDATE users SET must_change_password = 1").run();
+    expect((await post("/auth/logout", {}, t)).status).toBe(204);
+    expect((await api("/me", {}, t)).status).toBe(401);
+  });
+
   it("mot de passe < 8 caractères → 400 ; pseudo déjà pris → 409 ; pseudo invalide → 400", async () => {
     await mkUser("+33612345678", "provisoire");
     await mkUser("+33612345679", "provisoire");

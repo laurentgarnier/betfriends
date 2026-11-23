@@ -480,6 +480,8 @@ sequenceDiagram
     Note over F,W: Ouvertures suivantes : le jeton en mémoire suffit (expiration glissante 180 j)
 ```
 
+- Tant que `must_change_password = 1`, seules `GET /me`, `PATCH /me` et `POST /auth/logout` sont permises ; toute autre route authentifiée (admin compris) renvoie `403` avec le code `must_change_password`.
+
 ### 7.2 Saisie d'un prono
 
 ```mermaid

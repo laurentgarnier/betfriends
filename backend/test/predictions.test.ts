@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { api, createAdmin, loginAs, nowPlus, seedMatch } from "./helpers";
+import { api, createAdmin, loginAs, loginPlayer, nowPlus, seedMatch } from "./helpers";
 
 const send = (method: string, path: string, body: unknown, token?: string) =>
   api(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, token);
@@ -187,7 +187,7 @@ describe("pronostics et X2", () => {
     expect(f).not.toHaveProperty("myPoints");
     expect((await api(`/sessions/${sid}/matchdays/11`, {}, alice)).status).toBe(404);
     const outsider = await json(await send("POST", "/admin/users", { phone: "0633333333" }, admin));
-    const tok = await loginAs("+33633333333", outsider.password);
+    const tok = await loginPlayer("+33633333333", outsider.password);
     expect((await api(`/sessions/${sid}/matchdays/2`, {}, tok)).status).toBe(403);
   });
 });

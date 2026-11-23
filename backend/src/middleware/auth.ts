@@ -12,6 +12,12 @@ function unauthorized(): ApiError {
   return new ApiError(401, "unauthorized", "Authentification requise");
 }
 
+/** Routes accessibles tant que le mot de passe provisoire n'a pas été changé : GET /me, PATCH /me, POST /auth/logout. */
+function allowedWithTemporaryPassword(method: string, path: string): boolean {
+  const p = path.length > 1 ? path.replace(/\/+$/, "") : path;
+  return (p === "/me" && (method === "GET" || method === "PATCH")) || (p === "/auth/logout" && method === "POST");
+}
+
 export const requireUser: MiddlewareHandler<AppEnv> = async (c, next) => {
   const header = c.req.header("Authorization") ?? "";
   const m = /^Bearer (\S+)$/.exec(header);
@@ -33,6 +39,9 @@ export const requireUser: MiddlewareHandler<AppEnv> = async (c, next) => {
       .run();
   }
   c.set("user", { id: row.id, role: row.role, mustChangePassword: row.must_change_password === 1 });
+  if (row.must_change_password === 1 && !allowedWithTemporaryPassword(c.req.method, c.req.path)) {
+    throw new ApiError(403, "must_change_password", "Changez d'abord votre mot de passe provisoire");
+  }
   await next();
 };
 
