@@ -177,7 +177,7 @@ sessionRoutes.get("/:id/stats/:userId", async (c) => {
   const db = c.env.DB;
   const s = await loadAccessibleSession(db, c.req.param("id"), c.var.user);
   const userId = Number(c.req.param("userId"));
-  const stats = Number.isInteger(userId) ? await userStats(db, s, userId) : null;
+  const stats = Number.isInteger(userId) ? await userStats(db, s, userId, c.var.user.id) : null;
   if (!stats) throw new ApiError(404, "not_found", "Ce parieur ne fait pas partie de la session");
   return c.json(stats);
 });

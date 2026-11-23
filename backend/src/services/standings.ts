@@ -161,8 +161,11 @@ export type UserStats = {
   tendency: { mine: Record<Outcome, number>; real: Record<Outcome, number> };
 };
 
-/** Statistiques d'un membre (lignes définitives seulement). Renvoie null si l'utilisateur n'est pas membre. */
-export async function userStats(db: D1Database, s: SessionRow, userId: number): Promise<UserStats | null> {
+/**
+ * Statistiques d'un membre (lignes définitives seulement). Renvoie null si l'utilisateur n'est pas membre.
+ * Vues par un autre (viewerId ≠ userId), les X2 posés sur des matchs pas encore commencés ne sont pas révélés.
+ */
+export async function userStats(db: D1Database, s: SessionRow, userId: number, viewerId = userId): Promise<UserStats | null> {
   const member = await db
     .prepare("SELECT joined_at, left_at FROM session_members WHERE session_id = ? AND user_id = ?")
     .bind(s.id, userId)
@@ -195,8 +198,11 @@ export async function userStats(db: D1Database, s: SessionRow, userId: number): 
       .bind(s.id, userId)
       .first<{ n: number; outcomes: number; r_exact: number; r_rare: number; r_tres_rare: number; r_unique: number; x2_points: number }>(),
     db
-      .prepare("SELECT COUNT(*) AS n FROM x2_uses WHERE session_id = ? AND user_id = ?")
-      .bind(s.id, userId)
+      .prepare(
+        `SELECT COUNT(*) AS n FROM x2_uses x JOIN matches m ON m.id = x.match_id
+          WHERE x.session_id = ? AND x.user_id = ? AND (? OR m.kickoff_utc <= ?)`,
+      )
+      .bind(s.id, userId, viewerId === userId ? 1 : 0, now)
       .first<{ n: number }>(),
     db
       .prepare(

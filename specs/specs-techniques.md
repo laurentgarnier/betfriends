@@ -438,7 +438,7 @@ Base : `https://betfriends-api.<compte>.workers.dev`. JSON en entrée et en sort
 | `PUT /predictions/{match_id}` | joueur | `{home, away}` ; `DELETE` pour effacer. Vérifie que le joueur est membre d'une session couvrant ce match. |
 | `PUT /sessions/{id}/x2/{match_id}` / `DELETE` | membre | Pose / retire un X2. |
 | `GET /sessions/{id}/ranking?matchday=&live=` | membre | Classement général ou de journée. |
-| `GET /sessions/{id}/stats/{user_id}` | membre | Statistiques d'un parieur (soi ou autre membre). |
+| `GET /sessions/{id}/stats/{user_id}` | membre | Statistiques d'un parieur (soi ou autre membre). Pour un autre membre, `x2.used` / `x2.left` ne comptent que les X2 posés sur des matchs déjà commencés (un X2 à venir n'est pas révélé). |
 | `GET /competitions/{code}/matches?matchday=` | joueur | Calendrier / résultats. |
 | `GET /competitions/{code}/standings` | joueur | Classement du championnat. |
 | `GET /teams/{id}` | joueur | Fiche club : résultats, calendrier, rang. |

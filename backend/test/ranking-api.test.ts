@@ -96,10 +96,12 @@ describe("classements, stats et direct", () => {
     const C = await match(2, nowPlus(-2900), 2, 3);
     const F = await match(2, nowPlus(-2800), 4, 5);
     await match(2, nowPlus(-2700), 4, 5, "CANCELLED");
-    await match(3, nowPlus(3000), 1, 2);
+    const future = await match(3, nowPlus(3000), 1, 2);
     await pred(alice.id, A, 2, 1);
     await pred(bob.id, A, 1, 0);
     await x2(sid, alice.id, A);
+    await pred(alice.id, future, 1, 0);
+    await x2(sid, alice.id, future); // X2 sur un match à venir : invisible pour les autres membres
     await pred(alice.id, B, 1, 1);
     await pred(bob.id, B, 0, 0);
     await pred(alice.id, C, 1, 0);
@@ -129,6 +131,9 @@ describe("classements, stats et direct", () => {
       rankHistory: [{ matchday: 1, rank: 1 }, { matchday: 2, rank: 1 }],
       tendency: { mine: { "1": 2, N: 1, "2": 0 }, real: { "1": 1, N: 1, "2": 1 } },
     });
+
+    // ses propres stats : tous ses X2, y compris sur le match à venir
+    expect((await json(await api(`/sessions/${sid}/stats/${alice.id}`, {}, alice.token))).x2).toEqual({ used: 2, left: 1, points: 94 });
 
     const b = await json(await api(`/sessions/${sid}/stats/${bob.id}`, {}, alice.token));
     expect(b).toMatchObject({ total: 155, rank: 2, rankHistory: [{ matchday: 1, rank: 2 }, { matchday: 2, rank: 2 }] });
