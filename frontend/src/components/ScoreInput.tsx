@@ -2,8 +2,8 @@ const VALID = /^\d{1,2}$/;
 
 /**
  * Après la saisie d'un premier chiffre, le curseur passe à la case de score suivante de la page
- * (extérieur, puis domicile du match suivant). Pour un score à deux chiffres, on revient sur la case :
- * le second chiffre n'avance plus. Sur la dernière case, le clavier se ferme et la ligne s'enregistre.
+ * (extérieur, puis domicile du match suivant). Pour un score à deux chiffres, on revient sur la case et on la
+ * touche une 2e fois (la 1re sélectionne la valeur) : le second chiffre s'ajoute et n'avance plus. Sur la dernière case, le clavier se ferme et la ligne s'enregistre.
  */
 function advance(from: HTMLInputElement) {
   const boxes = Array.from(document.querySelectorAll<HTMLInputElement>("input.score-input:not(:disabled)"));
@@ -35,6 +35,13 @@ export function ScoreInput({
       placeholder="–"
       aria-label={label}
       value={value}
+      onFocus={(e) => {
+        // Valeur déjà saisie : sélectionnée à l'entrée dans la case, une frappe la remplace. Différé, sinon
+        // le relâchement du doigt (iOS) replace le curseur. Pour un 2e chiffre, toucher une 2e fois la case :
+        // le curseur se place alors en fin de valeur et la frappe s'ajoute.
+        const el = e.currentTarget;
+        if (el.value !== "") setTimeout(() => document.activeElement === el && el.select(), 0);
+      }}
       onInput={(e) => {
         const el = e.currentTarget;
         const v = el.value.trim();

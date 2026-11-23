@@ -102,7 +102,8 @@
 
 Rappel des règles d'interaction :
 - Saisie par deux champs numériques (clavier numérique), enregistrement automatique à la sortie de la ligne (pas de bouton « Valider » global), confirmation discrète « ✓ enregistré ».
-- **Saut automatique** : dès qu'un chiffre est tapé dans une case vide (ou sélectionnée), le curseur passe à la case suivante — extérieur, puis domicile du match ouvert suivant, ce qui enregistre la ligne quittée. Pour un score à deux chiffres, on revient sur la case : le second chiffre ne fait pas sauter. Sur la dernière case de la page, le clavier se ferme et le prono s'enregistre.
+- **Saut automatique** : dès qu'un chiffre est tapé dans une case vide (ou sélectionnée), le curseur passe à la case suivante — extérieur, puis domicile du match ouvert suivant, ce qui enregistre la ligne quittée. Pour un score à deux chiffres, on revient sur la case et on la touche une 2e fois : le second chiffre s'ajoute et ne fait pas sauter.
+- **Case déjà remplie** : y entrer (toucher ou saut automatique) sélectionne sa valeur, la frappe suivante la remplace ; un 2e toucher place le curseur en fin de valeur. Sur la dernière case de la page, le clavier se ferme et le prono s'enregistre.
 - Un match sans saisie affiche des champs vides « – » : rappel « non joué = 0 point ».
 - Un seul X2 par journée et par session : une fois posé, les autres emplacements de la journée disparaissent.
 - Après verrouillage : 🔒, score en direct ou final, points obtenus, et lien « voir les pronos des autres ».

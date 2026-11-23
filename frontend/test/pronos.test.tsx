@@ -397,6 +397,28 @@ it("un second chiffre ajouté en revenant sur la case n'avance plus", async () =
   expect((lens as HTMLInputElement).value).toBe("12");
 });
 
+it("entrer dans une case déjà remplie sélectionne sa valeur ; une frappe la remplace", async () => {
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([{ ...M10, myPrediction: { home: 2, away: 1 } }]));
+  open();
+  const lens = (await screen.findByLabelText("Score Lens")) as HTMLInputElement;
+  await waitFor(() => expect(lens.value).toBe("2"));
+  lens.focus();
+  await waitFor(() => expect([lens.selectionStart, lens.selectionEnd]).toEqual([0, 1]));
+  fireEvent.input(lens, { target: { value: "3" } }); // la sélection est remplacée
+  expect(lens.value).toBe("3");
+  expect(document.activeElement).toBe(screen.getByLabelText("Score Lyon")); // et on passe à la case suivante
+  const lyon = screen.getByLabelText("Score Lyon") as HTMLInputElement;
+  await waitFor(() => expect([lyon.selectionStart, lyon.selectionEnd]).toEqual([0, 1]));
+});
+
+it("case vide : rien à sélectionner", async () => {
+  open();
+  const lens = (await screen.findByLabelText("Score Lens")) as HTMLInputElement;
+  lens.focus();
+  await new Promise((r) => setTimeout(r, 0));
+  expect(lens.value).toBe("");
+});
+
 it("compteurs de pronos et de X2", async () => {
   const nine = Array.from({ length: 9 }, (_, i) => ({ ...M10, id: 200 + i, home: team(300 + i, `Dom${i}`), away: team(400 + i, `Ext${i}`) }));
   handlers["GET /sessions/1/matchdays/14"] = () => json(200, view(nine));
