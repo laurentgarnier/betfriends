@@ -63,6 +63,23 @@ describe("tâches planifiées", () => {
     expect(codesOf(f3)).toEqual(new Set(["FL1"]));
   });
 
+  it("0 4 : une compétition en échec n'est pas reprise deux nuits de suite, clôture auto maintenue", async () => {
+    await insertSession("FL1", 2026);
+    await insertSession("PL", 2026);
+    const done = await insertSession("BL1", 2026, 1, 1, true);
+    await env.DB.prepare("UPDATE sessions SET closed_at = NULL WHERE id = ?").bind(done).run();
+    await seedMatch({ competition: "BL1", season: 2026, matchday: 1, kickoffUtc: nowPlus(-5000), home: 1, away: 2, status: "FINISHED" });
+    const f1 = fakeFetch();
+    await runCron("0 4 * * *", env, MONDAY, f1);
+    const f2 = fakeFetch();
+    await runCron("0 4 * * *", env, MONDAY, f2);
+    expect(codesOf(f1)).toEqual(new Set(["BL1"]));
+    expect(codesOf(f2)).toEqual(new Set(["FL1"]));
+    const row = await env.DB.prepare("SELECT closed_at FROM sessions WHERE id = ?").bind(done).first<{ closed_at: string | null }>();
+    expect(row!.closed_at).not.toBeNull();
+    expect((await logs()).some((l) => l.job === "referentiel:BL1")).toBe(true);
+  });
+
   it("0 4 le dimanche : synchro complète sans dates", async () => {
     await insertSession("FL1", 2026);
     const f = fakeFetch();

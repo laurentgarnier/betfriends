@@ -347,7 +347,9 @@ const EXPORTS: Record<string, string> = {
 /** RFC 4180 : champ entre guillemets s'il contient virgule, guillemet, CR ou LF ; guillemets doublés ; null → vide. */
 function csvField(v: unknown): string {
   if (v === null || v === undefined) return "";
-  const s = String(v);
+  let s = String(v);
+  // anti-injection de formule tableur : les chaînes (pas les nombres) commençant par = + - @ TAB CR sont préfixées d'une apostrophe
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

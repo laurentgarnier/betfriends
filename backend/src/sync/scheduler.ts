@@ -61,13 +61,22 @@ async function referentielRotation(env: Env, now: Date, f?: Fetch): Promise<void
       oldest = rank;
     }
   }
-  if (pick) {
-    const opts = now.getUTCDay() === 0 ? undefined : referentielWindow(now);
-    await syncMatches(env, pick.code, pick.season, opts, f);
-    await syncStandings(env, pick.code, pick.season, f);
-    await logSync(db, `referentiel:${pick.code}`, true);
+  try {
+    if (pick) {
+      let failure: string | undefined;
+      try {
+        const opts = now.getUTCDay() === 0 ? undefined : referentielWindow(now);
+        await syncMatches(env, pick.code, pick.season, opts, f);
+        await syncStandings(env, pick.code, pick.season, f);
+      } catch (e) {
+        failure = errorDetail(e);
+      }
+      // toujours journalisé (succès ou échec) pour que la rotation avance
+      await logSync(db, `referentiel:${pick.code}`, failure === undefined, failure);
+    }
+  } finally {
+    await autoCloseSessions(db);
   }
-  await autoCloseSessions(db);
 }
 
 async function hourly(env: Env, now: Date, f?: Fetch): Promise<void> {

@@ -35,6 +35,18 @@ describe("outils admin", () => {
     expect((await api("/admin/export/predictions.csv", {}, admin)).status).toBe(200);
   });
 
+  it("export : injection de formule neutralisée, nombres négatifs inchangés", async () => {
+    const s = await createSession(admin, 1, 10, "=1+1");
+    await env.DB.prepare("UPDATE users SET pseudo = ? WHERE role = 'admin'").bind('=HYPERLINK("x")').run();
+    await env.DB.prepare("UPDATE users SET failed_logins = -3 WHERE role = 'admin'").run();
+    const users = await (await api("/admin/export/users.csv", {}, admin)).text();
+    expect(users).toContain(`"'=HYPERLINK(""x"")"`);
+    expect(users).toContain(",-3,");
+    const sessions = await (await api("/admin/export/sessions.csv", {}, admin)).text();
+    expect(sessions).toContain("'=1+1");
+    expect(s.id).toBeGreaterThan(0);
+  });
+
   it("sync-log : plus récent d'abord, limite validée", async () => {
     await env.DB.prepare("INSERT INTO sync_log (job, started_at, ok, detail) VALUES ('a', 't1', 1, NULL), ('b', 't2', 0, 'oups')").run();
     const body = await json(await api("/admin/sync-log", {}, admin));
