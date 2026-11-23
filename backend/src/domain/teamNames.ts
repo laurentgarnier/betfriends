@@ -20,6 +20,12 @@ export function findTeam<T extends { id: number; names: string[] }>(name: string
   if (exact.length === 1) return exact[0].team;
   if (exact.length > 1) return null;
 
-  const partial = normalized.filter((c) => c.names.some((n) => n.includes(target) || target.includes(n)));
+  // Repli à sens unique : chaque mot du nom recherché doit être un préfixe d'un mot du candidat.
+  const targetTokens = target.split(" ");
+  const covers = (n: string) => {
+    const tokens = n.split(" ");
+    return targetTokens.every((t) => tokens.some((w) => w.startsWith(t)));
+  };
+  const partial = normalized.filter((c) => c.names.some(covers));
   return partial.length === 1 ? partial[0].team : null;
 }
