@@ -68,6 +68,27 @@ describe("outils admin", () => {
     expect(await json(r)).toMatchObject({ job: "live", results: { called: false } });
   });
 
+  it("POST /admin/sync/referentiel importe la saison entière (sans fenêtre de dates)", async () => {
+    await createSession(admin, 1, 17);
+    const urls: string[] = [];
+    const previous = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      return Response.json(url.includes("/standings") ? { standings: [] } : { matches: [] });
+    }) as typeof fetch;
+    try {
+      const r = await send("POST", "/admin/sync/referentiel", undefined, admin);
+      expect(r.status).toBe(200);
+    } finally {
+      globalThis.fetch = previous;
+    }
+    const matchesCall = urls.find((u) => u.includes("/competitions/FL1/matches"));
+    expect(matchesCall).toBeDefined();
+    expect(matchesCall).not.toContain("dateFrom");
+    expect(matchesCall).not.toContain("dateTo");
+  });
+
   it("POST /admin/sync/standings sans compétition active : résultats vides", async () => {
     const r = await send("POST", "/admin/sync/standings", undefined, admin);
     expect(await json(r)).toEqual({ job: "standings", results: [] });

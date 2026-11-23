@@ -8,7 +8,7 @@ import { requireAdmin } from "../middleware/auth";
 import { closeSession, recomputeMatch } from "../services/points";
 import { ensureCompetition, syncMatches, syncStandings } from "../sync/footballData";
 import { syncOdds } from "../sync/odds";
-import { activeCompetitions, referentielWindow } from "../sync/scheduler";
+import { activeCompetitions } from "../sync/scheduler";
 import { syncLive } from "../sync/sportApi";
 import { readJson } from "./me";
 import { sessionStatus, type SessionRow } from "./sessions";
@@ -377,7 +377,8 @@ adminRoutes.post("/sync/:job", async (c) => {
   const results: Record<string, unknown>[] = [];
   for (const { code, season } of await activeCompetitions(env.DB)) {
     if (job === "referentiel") {
-      await syncMatches(env, code, season, referentielWindow(at));
+      // Lancée à la main : saison entière, pour rattraper un import initial incomplet.
+      await syncMatches(env, code, season);
       await syncStandings(env, code, season);
       results.push({ code, season });
     } else if (job === "odds") {
