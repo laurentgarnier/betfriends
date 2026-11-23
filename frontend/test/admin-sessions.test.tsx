@@ -193,6 +193,33 @@ it("réinitialiser le mot de passe d'un parieur ouvre le volet", async () => {
   await screen.findByText("NewPw1");
 });
 
+it("renvoyer l'invitation à un parieur jamais connecté : nouveau mot de passe dans le message", async () => {
+  members();
+  handlers["POST /admin/users/3/reset-password"] = () => json(200, { password: "Prov42" });
+  open("#/admin/sessions/5");
+  await screen.findByText("Zed");
+  fireEvent.click(screen.getAllByRole("button", { name: "Actions" })[1]);
+  fireEvent.click(await screen.findByRole("button", { name: "Renvoyer l'invitation" }));
+  await screen.findByText("Prov42");
+  expect(screen.getByText("Invitation à renvoyer")).toBeTruthy();
+  const msg = document.querySelector(".volet-msg")!.textContent!;
+  expect(msg).toContain("#/join/");
+  expect(msg).toContain("mot de passe : Prov42");
+});
+
+it("renvoyer l'invitation à un parieur déjà connecté : lien seul, mot de passe inchangé", async () => {
+  members();
+  open("#/admin/sessions/5");
+  await screen.findByText("Zed");
+  fireEvent.click(screen.getAllByRole("button", { name: "Actions" })[0]);
+  fireEvent.click(await screen.findByRole("button", { name: "Renvoyer l'invitation" }));
+  await screen.findByText("Invitation à renvoyer");
+  const msg = document.querySelector(".volet-msg")!.textContent!;
+  expect(msg).toContain("#/join/");
+  expect(msg).toContain("mot de passe habituel");
+  expect(calls.some((c) => c.key.includes("reset-password"))).toBe(false);
+});
+
 it("désactivation de soi-même refusée", async () => {
   handlers["GET /admin/users"] = () =>
     json(200, [{ id: 1, phone: "+33612345678", pseudo: "Boss", role: "admin", active: true, mustChangePassword: false, sessionCount: 1 }]);

@@ -1,7 +1,7 @@
 import { Sheet } from "../../components/Sheet";
 import { showToast } from "../../components/Toast";
 
-export type VoletData = { phone: string; password?: string; message: string };
+export type VoletData = { phone: string; password?: string; message: string; title?: string; note?: string };
 
 export function Volet({ data, onClose }: { data: VoletData | null; onClose: () => void }) {
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
@@ -25,8 +25,9 @@ export function Volet({ data, onClose }: { data: VoletData | null; onClose: () =
     <Sheet open={data !== null} onClose={onClose} dismissible={!data?.password}>
       {data && (
         <div class="volet">
-          <h2>{data.password ? "Identifiants à transmettre" : "Parieur ajouté"}</h2>
+          <h2>{data.title ?? (data.password ? "Identifiants à transmettre" : "Parieur ajouté")}</h2>
           <p class="muted">{data.phone}</p>
+          {data.note && <p class="muted">{data.note}</p>}
           {data.password && <div class="volet-pw">{data.password}</div>}
           <pre class="volet-msg">{data.message}</pre>
           <button type="button" class="btn" onClick={copy}>

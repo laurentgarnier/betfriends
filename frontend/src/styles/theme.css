@@ -59,6 +59,18 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* iOS zoome la page au focus d'un champ dont le texte fait moins de 16 px, et en mode application
+   le zoom reste : la page déborde en largeur. Tous les champs restent donc à 16 px au moins. */
+input,
+select,
+textarea {
+  font-size: max(16px, 1em);
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -70,6 +82,7 @@ body {
   max-width: 480px;
   margin: 0 auto;
   min-height: 100vh;
+  overflow-x: clip;
 }
 
 .brand {

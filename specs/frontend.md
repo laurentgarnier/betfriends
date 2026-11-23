@@ -45,6 +45,8 @@
 5. Les fois suivantes : l'application s'ouvre directement sur **Pronos** (connexion mémorisée).
 6. Mot de passe oublié : lien sur l'écran de connexion → saisit son n° → message « Ta demande a été transmise à l'administrateur, il te communiquera un nouveau mot de passe ».
 
+- ✅ iPhone en mode application : aucun champ de saisie sous 16 px (sinon iOS zoome au focus et le zoom persiste, la page débordant en largeur) ; viewport `maximum-scale=1, viewport-fit=cover` ; pas de défilement horizontal (`overflow-x: clip` sur `#app`).
+
 ## 4. Parcours administrateur
 
 1. Crée une session (nom, compétition, journée de début / de fin, nombre de X2, enjeu).
@@ -193,7 +195,8 @@ Deux sous-onglets : **Journées** et **Classement**.
 
 **Parieurs d'une session**
 - Bouton « Copier le lien d'invitation » en haut.
-- Liste des parieurs : pseudo (ou « — » + étiquette « jamais connecté »), numéro masqué partiellement, menu ⋯ (réinitialiser le mot de passe, retirer de la session).
+- Liste des parieurs : pseudo (ou « — » + étiquette « jamais connecté »), numéro masqué partiellement, menu ⋯ (renvoyer l'invitation, réinitialiser le mot de passe, retirer de la session).
+- **Renvoyer l'invitation** : les mots de passe n'étant stockés que hachés, celui d'origine ne peut pas être relu. Parieur *jamais connecté* → un nouveau mot de passe provisoire est généré et le volet affiche le message « lien + mot de passe » à copier/partager. Parieur ayant déjà choisi son mot de passe → message avec le lien seul (« connecte-toi avec ton mot de passe habituel »), son mot de passe n'est pas touché.
 - Bouton « + Ajouter un parieur » : saisie du numéro (compte créé ou compte existant rattaché).
 - **Volet de confirmation** après ajout ou réinitialisation : mot de passe provisoire en gros (affiché une seule fois), message d'invitation complet (lien, identifiant, mot de passe, enjeu), boutons « Copier le message » et « Partager » (menu de partage du téléphone : SMS, WhatsApp…). Pour un compte existant rattaché, le message ne contient pas de mot de passe.
 

@@ -33,8 +33,8 @@ export function SessionMembers({ id }: { id: number }) {
   }, [adding]);
 
   const link = session ? inviteLink(session.inviteCode) : "";
-  const message = (password?: string) =>
-    inviteMessage({ sessionName: session?.name ?? "", link, password, stake: session?.stake ?? "" });
+  const message = (password?: string, known = false) =>
+    inviteMessage({ sessionName: session?.name ?? "", link, password, known, stake: session?.stake ?? "" });
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -86,6 +86,33 @@ export function SessionMembers({ id }: { id: number }) {
     void run(async () => {
       const r = await api<ResetPasswordResponse>("POST", `/admin/users/${m.userId}/reset-password`);
       setVolet({ phone: m.phone, password: r.password, message: message(r.password) });
+    });
+  };
+
+  /**
+   * Renvoyer l'invitation. Les mots de passe ne sont stockés que hachés : celui d'origine ne peut pas être relu.
+   * Parieur jamais connecté → nouveau mot de passe provisoire, joint au message. Sinon → lien seul (il garde le sien).
+   */
+  const resend = (m: AdminMember) => {
+    setMenu(null);
+    if (!m.neverLoggedIn) {
+      setVolet({
+        phone: m.phone,
+        message: message(undefined, true),
+        title: "Invitation à renvoyer",
+        note: "Ce parieur a déjà choisi son mot de passe : le message contient seulement le lien.",
+      });
+      return;
+    }
+    void run(async () => {
+      const r = await api<ResetPasswordResponse>("POST", `/admin/users/${m.userId}/reset-password`);
+      setVolet({
+        phone: m.phone,
+        password: r.password,
+        message: message(r.password),
+        title: "Invitation à renvoyer",
+        note: "Nouveau mot de passe provisoire : l'ancien ne fonctionne plus.",
+      });
     });
   };
 
@@ -170,6 +197,13 @@ export function SessionMembers({ id }: { id: number }) {
       <Sheet open={menu !== null} onClose={() => setMenu(null)}>
         {menu && (
           <ul class="sheet-list">
+            {!menu.leftAt && (
+              <li>
+                <button type="button" class="sheet-item" onClick={() => resend(menu)}>
+                  Renvoyer l'invitation
+                </button>
+              </li>
+            )}
             <li>
               <button type="button" class="sheet-item" onClick={() => reset(menu)}>
                 Réinitialiser le mot de passe

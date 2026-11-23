@@ -52,6 +52,7 @@
 - ✅ L'administrateur crée un parieur à partir de son **numéro de téléphone**.
 - ✅ À la création, l'administrateur **affecte un mot de passe initial** au parieur.
 - ✅ L'administrateur transmet au parieur le **lien d'invitation + son mot de passe initial** (par ses propres moyens : SMS, WhatsApp…).
+- ✅ L'administrateur peut **renvoyer l'invitation** à un membre de la session : nouveau mot de passe provisoire joint au lien si le parieur ne s'est jamais connecté, lien seul sinon (son mot de passe reste inchangé).
 - ✅ Le lien d'invitation d'une session ne suffit pas à y entrer : seuls les numéros ajoutés par l'administrateur à cette session y ont accès.
 - ✅ Le mot de passe initial peut être généré automatiquement par le système (8 caractères lisibles, sans 0/O ni 1/l/I) ; l'admin peut le remplacer.
 - ✅ Le numéro de téléphone est normalisé (format international, ex. `+33612345678`) et unique.
