@@ -9,6 +9,7 @@ import { competitionRoutes, teamRoutes } from "./routes/competitions";
 import { liveRoutes } from "./routes/live";
 import { meRoutes } from "./routes/me";
 import { predictionRoutes } from "./routes/predictions";
+import { runCron } from "./sync/scheduler";
 import { joinRoutes, sessionRoutes } from "./routes/sessions";
 
 export const app = new Hono<{ Bindings: Env; Variables: { user: AuthUser } }>();
@@ -47,5 +48,7 @@ app.route("/teams", teamRoutes);
 
 export default {
   fetch: app.fetch,
-  async scheduled(_event: ScheduledController, _env: Env, _ctx: ExecutionContext) {},
+  scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(runCron(event.cron, env, new Date()));
+  },
 };

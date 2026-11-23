@@ -6,7 +6,10 @@ import { ApiError } from "../lib/http";
 import { normalizePhone } from "../lib/phone";
 import { requireAdmin } from "../middleware/auth";
 import { closeSession, recomputeMatch } from "../services/points";
-import { ensureCompetition } from "../sync/footballData";
+import { ensureCompetition, syncMatches, syncStandings } from "../sync/footballData";
+import { syncOdds } from "../sync/odds";
+import { activeCompetitions, referentielWindow } from "../sync/scheduler";
+import { syncLive } from "../sync/sportApi";
 import { readJson } from "./me";
 import { sessionStatus, type SessionRow } from "./sessions";
 
@@ -292,7 +295,74 @@ adminRoutes.delete("/sessions/:id/members/:userId", async (c) => {
   return c.body(null, 204);
 });
 
-type TeamMappingRow = { id: number; name: string; sportapi_name: string | null; odds_name: string | null };
+const SYNC_JOBS = new Set(["live", "referentiel", "odds", "standings"]);
+
+adminRoutes.post("/sync/:job", async (c) => {
+  const job = c.req.param("job");
+  if (!SYNC_JOBS.has(job)) throw bad("invalid_job", "Tâche inconnue (live, referentiel, odds, standings)");
+  const env = c.env;
+  const at = new Date();
+  if (job === "live") return c.json({ job, results: await syncLive(env, at) });
+  const results: Record<string, unknown>[] = [];
+  for (const { code, season } of await activeCompetitions(env.DB)) {
+    if (job === "referentiel") {
+      await syncMatches(env, code, season, referentielWindow(at));
+      await syncStandings(env, code, season);
+      results.push({ code, season });
+    } else if (job === "odds") {
+      results.push({ code, season, ...(await syncOdds(env, code, at)) });
+    } else {
+      await syncStandings(env, code, season);
+      results.push({ code, season });
+    }
+  }
+  return c.json({ job, results });
+});
+
+adminRoutes.get("/sync-log", async (c) => {
+  const raw = c.req.query("limit");
+  let limit = 50;
+  if (raw !== undefined) {
+    limit = Number(raw);
+    if (!/^\d+$/.test(raw) || limit < 1) throw bad("invalid_limit", "limit invalide (entier ≥ 1)");
+  }
+  limit = Math.min(limit, 200);
+  const rows = await c.env.DB.prepare("SELECT id, job, started_at, ok, detail FROM sync_log ORDER BY id DESC LIMIT ?")
+    .bind(limit)
+    .all<{ id: number; job: string; started_at: string; ok: number; detail: string | null }>();
+  return c.json({
+    entries: rows.results.map((r) => ({ id: r.id, job: r.job, startedAt: r.started_at, ok: r.ok === 1, detail: r.detail })),
+  });
+});
+
+const EXPORTS: Record<string, string> = {
+  users: "SELECT id, phone, pseudo, must_change_password, role, failed_logins, locked_until, active, created_at FROM users",
+  sessions: "SELECT * FROM sessions",
+  session_members: "SELECT * FROM session_members",
+  predictions: "SELECT * FROM predictions",
+  match_points: "SELECT * FROM match_points",
+  matches: "SELECT * FROM matches",
+};
+
+/** RFC 4180 : champ entre guillemets s'il contient virgule, guillemet, CR ou LF ; guillemets doublés ; null → vide. */
+function csvField(v: unknown): string {
+  if (v === null || v === undefined) return "";
+  const s = String(v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+adminRoutes.get("/export/:file", async (c) => {
+  const m = /^([a-z_]+)\.csv$/.exec(c.req.param("file"));
+  const sql = m ? EXPORTS[m[1]!] : undefined;
+  if (!sql) throw new ApiError(404, "not_found", "Table inconnue");
+  const raw = await c.env.DB.prepare(sql).raw<unknown[]>({ columnNames: true });
+  const [cols, ...rows] = raw as [string[], ...unknown[][]];
+  // Lignes séparées et terminées par CRLF (RFC 4180).
+  const lines = [cols!.map(csvField).join(","), ...rows.map((r) => r.map(csvField).join(","))];
+  return c.body(lines.join("\r\n") + "\r\n", 200, { "Content-Type": "text/csv; charset=utf-8" });
+});
+
+type TeamMappingRow ={ id: number; name: string; sportapi_name: string | null; odds_name: string | null };
 const teamMappingJson = (t: TeamMappingRow) => ({ id: t.id, name: t.name, sportapiName: t.sportapi_name, oddsName: t.odds_name });
 
 adminRoutes.get("/teams/mapping", async (c) => {
