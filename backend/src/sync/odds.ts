@@ -1,6 +1,6 @@
 import { LEAGUES } from "../domain/competitions";
 import { homeOdds, type TeamForm } from "../domain/homeOdds";
-import { findTeam } from "../domain/teamNames";
+import { prepareTeamPool } from "../domain/teamNames";
 import type { Env } from "../env";
 import type { Fetch } from "./footballData";
 import { logSync } from "./log";
@@ -96,12 +96,14 @@ async function applyEvents(db: D1Database, job: string, code: string, season: nu
       .bind(code, season)
       .all<{ id: number; name: string; short_name: string | null; tla: string | null; odds_name: string | null }>()
   ).results;
-  const pool: Candidate[] = teams.map((t) => ({
-    id: t.id,
-    name: t.name,
-    odds_name: t.odds_name,
-    names: [t.odds_name, t.name, t.short_name, t.tla].filter((n): n is string => !!n),
-  }));
+  const pool = prepareTeamPool<Candidate>(
+    teams.map((t) => ({
+      id: t.id,
+      name: t.name,
+      odds_name: t.odds_name,
+      names: [t.odds_name, t.name, t.short_name, t.tla].filter((n): n is string => !!n),
+    })),
+  );
   const matches = (
     await db
       .prepare("SELECT id, kickoff_utc, home_team_id, away_team_id, admin_locked FROM matches WHERE competition_code = ? AND season = ?")
@@ -117,8 +119,8 @@ async function applyEvents(db: D1Database, job: string, code: string, season: nu
   for (const ev of events) {
     if (typeof ev?.home_team !== "string" || typeof ev?.away_team !== "string") continue;
     const commence = Date.parse(ev.commence_time);
-    const home = findTeam(ev.home_team, pool);
-    const away = findTeam(ev.away_team, pool);
+    const home = pool.find(ev.home_team);
+    const away = pool.find(ev.away_team);
     const found =
       home && away && !Number.isNaN(commence)
         ? matches.filter(

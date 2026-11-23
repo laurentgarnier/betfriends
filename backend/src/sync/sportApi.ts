@@ -1,5 +1,5 @@
 import { fromSportApi, type MatchStatus } from "../domain/status";
-import { findTeam } from "../domain/teamNames";
+import { prepareTeamPool, type TeamPool } from "../domain/teamNames";
 import type { Env } from "../env";
 import { recomputeMatch } from "../services/points";
 import type { Fetch } from "./footballData";
@@ -101,9 +101,20 @@ export async function syncLive(env: Env, now: Date, f?: Fetch): Promise<{ called
   }
 }
 
-async function applyFixtures(db: D1Database, window: WindowMatch[], fixtures: SaFixture[]): Promise<number> {
-  const pools = new Map<string, Candidate[]>();
-  async function poolOf(code: string, season: number): Promise<Candidate[]> {
+type Pool = { candidates: Map<number, Candidate>; teams: TeamPool<Candidate> };
+
+async function applyFixtures(db: D1Database, window: WindowMatch[], allFixtures: SaFixture[]): Promise<number> {
+  // fixtures hors de la plage globale de la fenêtre (± tolérance) écartées avant toute comparaison de noms
+  const kickoffs = window.map((m) => Date.parse(m.kickoff_utc));
+  const rangeFrom = Math.min(...kickoffs) - KICKOFF_TOLERANCE_MS;
+  const rangeTo = Math.max(...kickoffs) + KICKOFF_TOLERANCE_MS;
+  const fixtures = allFixtures
+    .filter((fx) => typeof fx?.home_team === "string" && typeof fx.away_team === "string")
+    .map((fx) => ({ fx, t: Date.parse(fx.kickoff_utc) }))
+    .filter(({ t }) => t >= rangeFrom && t <= rangeTo);
+
+  const pools = new Map<string, Pool>();
+  async function poolOf(code: string, season: number): Promise<Pool> {
     const k = `${code}:${season}`;
     let pool = pools.get(k);
     if (!pool) {
@@ -117,12 +128,13 @@ async function applyFixtures(db: D1Database, window: WindowMatch[], fixtures: Sa
           .bind(code, season)
           .all<{ id: number; name: string; short_name: string | null; tla: string | null; sportapi_name: string | null }>()
       ).results;
-      pool = teams.map((t) => ({
+      const candidates = teams.map((t) => ({
         id: t.id,
         name: t.name,
         sportapi_name: t.sportapi_name,
         names: [t.sportapi_name, t.name, t.short_name, t.tla].filter((n): n is string => !!n),
       }));
+      pool = { candidates: new Map(candidates.map((c) => [c.id, c])), teams: prepareTeamPool(candidates) };
       pools.set(k, pool);
     }
     return pool;
@@ -137,17 +149,17 @@ async function applyFixtures(db: D1Database, window: WindowMatch[], fixtures: Sa
   for (const m of window) {
     const pool = await poolOf(m.competition_code, m.season);
     const kickoff = Date.parse(m.kickoff_utc);
-    const label = `${pool.find((c) => c.id === m.home_team_id)?.name ?? m.home_team_id} - ${
-      pool.find((c) => c.id === m.away_team_id)?.name ?? m.away_team_id
+    const label = `${pool.candidates.get(m.home_team_id)?.name ?? m.home_team_id} - ${
+      pool.candidates.get(m.away_team_id)?.name ?? m.away_team_id
     }`;
-    const found = fixtures.filter(
-      (fx) =>
-        Math.abs(Date.parse(fx.kickoff_utc) - kickoff) <= KICKOFF_TOLERANCE_MS &&
-        typeof fx.home_team === "string" &&
-        typeof fx.away_team === "string" &&
-        findTeam(fx.home_team, pool)?.id === m.home_team_id &&
-        findTeam(fx.away_team, pool)?.id === m.away_team_id,
-    );
+    const found = fixtures
+      .filter(
+        ({ fx, t }) =>
+          Math.abs(t - kickoff) <= KICKOFF_TOLERANCE_MS &&
+          pool.teams.find(fx.home_team)?.id === m.home_team_id &&
+          pool.teams.find(fx.away_team)?.id === m.away_team_id,
+      )
+      .map(({ fx }) => fx);
     if (found.length === 0) {
       await logSync(db, JOB, false, `match non trouvé: ${label}`);
       continue;
@@ -160,7 +172,7 @@ async function applyFixtures(db: D1Database, window: WindowMatch[], fixtures: Sa
 
     // mémorise le nom SportAPI des clubs, sans écraser une valeur existante (correction admin possible)
     for (const [teamId, name] of [[m.home_team_id, fx.home_team], [m.away_team_id, fx.away_team]] as const) {
-      const c = pool.find((p) => p.id === teamId);
+      const c = pool.candidates.get(teamId);
       if (c && c.sportapi_name === null && !named.has(teamId)) {
         named.add(teamId);
         stmts.push(db.prepare("UPDATE teams SET sportapi_name = ? WHERE id = ? AND sportapi_name IS NULL").bind(name, teamId));

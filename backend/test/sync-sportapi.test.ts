@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
+import { normalizeStats } from "../src/domain/teamNames";
 import type { Fetch } from "../src/sync/footballData";
 import { syncLive } from "../src/sync/sportApi";
 import fixturesFixture from "./fixtures/sportapi-fixtures-date.json";
@@ -233,6 +234,39 @@ describe("direct SportAPI", () => {
     expect((await syncLive(env, now, fake)).updated).toBe(0);
     expect((await matchRow(id))!.status).toBe("SCHEDULED");
     expect((await logs()).some((l) => l.job === "live" && l.ok === 0 && l.detail?.includes("Abandoned"))).toBe(true);
+  });
+
+  it("500 fixtures leurres + 9 matchs en fenêtre : résultat correct, normalisations bornées", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 63);
+    const words = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliett", "Kilo", "Lima",
+      "Mike", "November", "Oscar", "Papa", "Quebec", "Romeo"];
+    await env.DB.batch(words.map((w, i) => env.DB.prepare("INSERT INTO teams (id, name, short_name) VALUES (?, ?, ?)").bind(200 + i, `${w} FC`, w)));
+    const ids: number[] = [];
+    for (let i = 0; i < 18; i += 2) ids.push(await seed(season, 200 + i, 201 + i, kickoff));
+    // noms de leurres sans chiffres (les nombres sont ignorés à la normalisation)
+    const letters = (n: number) => String.fromCharCode(97 + (n % 26)) + String.fromCharCode(97 + Math.floor(n / 26));
+    const far = new Date(Date.parse(kickoff) + 20 * 3600000).toISOString();
+    const fixtures: Fixture[] = [];
+    for (let i = 0; i < 500; i++) {
+      fixtures.push({
+        id: `decoy${i}`, league_id: "x", kickoff_utc: i % 2 === 0 ? kickoff : far, status: "LIVE", minute: 10,
+        home_team: `Decoy ${letters(i)}`, away_team: `Other ${letters(i)}`, home_score: 0, away_score: 0,
+      });
+    }
+    for (let i = 0; i < 18; i += 2) {
+      fixtures.push({
+        id: `real${i}`, league_id: "fra_ligue_1", kickoff_utc: kickoff, status: "LIVE", minute: 30,
+        home_team: words[i], away_team: words[i + 1], home_score: 1, away_score: 0,
+      });
+    }
+    const f = (async () => Response.json({ success: true, data: fixtures })) as unknown as Fetch;
+    const inRange = 250 + 9;
+    const poolNames = 18 * 2 + 5 * 3; // nom + nom court des 18 clubs, nom + court + sigle des 5 clubs de seedTeams
+    normalizeStats.calls = 0;
+    expect(await syncLive(env, now, f)).toEqual({ called: true, updated: 9 });
+    expect(normalizeStats.calls).toBeLessThanOrEqual(2 * inRange + poolNames);
+    for (const id of ids) expect(await matchRow(id)).toMatchObject({ status: "LIVE", live_minute: "30", home_score: 1, away_score: 0 });
   });
 
   it("erreur HTTP ou réseau → journalisée, pas d'exception", async () => {
