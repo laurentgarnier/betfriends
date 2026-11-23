@@ -1,0 +1,75 @@
+:root {
+  --bg: #f5f5fb;
+  --card: #ffffff;
+  --text: #1e1b3a;
+  --muted: #6b6890;
+  --border: #e7e6f3;
+  --header: #4f46e5;
+  --header-text: #ffffff;
+  --accent: #4f46e5;
+  --accent-btn: #f59e0b;
+  --accent-soft: #fef3c7;
+  --accent-soft-text: #92400e;
+  --score-fill: #e0e7ff;
+  --score-fill-text: #3730a3;
+  --fav: #fffbea;
+  --danger: #d92d20;
+  --gold: #f2b705;
+  --admin-header: #1f2937;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f0e1a;
+    --card: #1a1830;
+    --text: #ecebfa;
+    --muted: #9a97bf;
+    --border: #2b2850;
+    --header: #1a1830;
+    --header-text: #ffffff;
+    --accent: #a5b4fc;
+    --accent-btn: #a5b4fc;
+    --accent-soft: #2a2752;
+    --accent-soft-text: #c7d2fe;
+    --score-fill: #312e81;
+    --score-fill-text: #e0e7ff;
+    --fav: #2a2410;
+    --danger: #d92d20;
+    --gold: #f2b705;
+    --admin-header: #111827;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+}
+
+#app {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100vh;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 16px;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.brand .friends {
+  color: var(--accent);
+}

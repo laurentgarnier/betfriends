@@ -62,3 +62,7 @@ node_modules/
 dist/
 .wrangler/
 .dev.vars
+
+# Frontend
+frontend/dist/
+frontend/.env.local
