@@ -80,7 +80,7 @@ describe("admin", () => {
     expect(b1.created).toBe(true);
     expect(b1.password).toHaveLength(8);
     const r2 = await post(`/admin/sessions/${s2.id}/members`, { phone: "+33633333333" }, admin);
-    expect(r2.status).toBe(201);
+    expect(r2.status).toBe(200);
     const b2 = await json(r2);
     expect(b2.created).toBe(false);
     expect("password" in b2).toBe(false);

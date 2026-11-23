@@ -203,13 +203,12 @@ adminRoutes.post("/sessions/:id/members", async (c) => {
     .prepare("SELECT left_at FROM session_members WHERE session_id = ? AND user_id = ?")
     .bind(id, user.id)
     .first<{ left_at: string | null }>();
-  let status: 200 | 201 = 200;
+  const status: 200 | 201 = password !== undefined ? 201 : 200;
   if (!m) {
     await db
       .prepare("INSERT INTO session_members (session_id, user_id, joined_at) VALUES (?, ?, ?)")
       .bind(id, user.id, now())
       .run();
-    status = 201;
   } else if (m.left_at !== null) {
     await db.prepare("UPDATE session_members SET left_at = NULL WHERE session_id = ? AND user_id = ?").bind(id, user.id).run();
   }
