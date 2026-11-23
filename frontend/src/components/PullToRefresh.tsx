@@ -13,10 +13,15 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => void; 
   };
   const onMove = (e: TouchEvent) => {
     if (startY.current === null) return;
+    if (window.scrollY !== 0) {
+      startY.current = null;
+      setPull(0);
+      return;
+    }
     setPull(Math.max(0, e.touches[0].clientY - startY.current));
   };
   const onEnd = () => {
-    const fire = startY.current !== null && pull >= THRESHOLD;
+    const fire = startY.current !== null && window.scrollY === 0 && pull >= THRESHOLD;
     startY.current = null;
     setPull(0);
     if (!fire) return;
@@ -27,7 +32,7 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => void; 
 
   const label = busy ? "Actualisation…" : pull >= THRESHOLD ? "Relâcher pour actualiser" : "";
   return (
-    <div class="ptr" onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onEnd}>
+    <div class="ptr" style={{ overscrollBehaviorY: "contain" }} onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onEnd}>
       {label && (
         <div class="ptr-indicator" role="status">
           {label}

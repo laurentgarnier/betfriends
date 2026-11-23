@@ -51,7 +51,7 @@ beforeEach(() => {
     return new Response("{}", { status: 404 });
   });
   vi.stubGlobal("fetch", fetchMock);
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
   setVisibility("visible");
 });
 afterEach(() => {
@@ -143,4 +143,47 @@ it("tirer vers le bas en haut de page recharge", async () => {
   expect(screen.getByText("Relâcher pour actualiser")).toBeTruthy();
   touch("touchend", 180);
   await vi.waitFor(() => expect(dayCalls()).toBe(before + 1));
+});
+
+it("un match qui commence dans 10 minutes déclenche le rechargement après le coup d'envoi", async () => {
+  vi.setSystemTime(new Date("2026-11-27T19:35:00Z"));
+  await open();
+  const before = dayCalls();
+  await act(async () => {
+    vi.advanceTimersByTime(60_000);
+  });
+  expect(dayCalls()).toBe(before); // coup d'envoi pas encore passé
+  await act(async () => {
+    vi.advanceTimersByTime(10 * 60_000);
+  });
+  await vi.waitFor(() => expect(dayCalls()).toBeGreaterThan(before));
+});
+
+it("un match demain ne déclenche aucun sondage", async () => {
+  vi.setSystemTime(new Date("2026-11-26T19:45:00Z"));
+  await open();
+  const before = dayCalls();
+  await act(async () => {
+    vi.advanceTimersByTime(10 * 60_000);
+  });
+  expect(dayCalls()).toBe(before);
+});
+
+it("retour en ligne après un échec initial recharge la session et la journée", async () => {
+  let fail = true;
+  fetchMock.mockImplementation(async (url: string) => {
+    const u = (url as string).replace("https://api.test", "");
+    if (u === "/me") return json(ME);
+    if (fail) throw new TypeError("offline");
+    if (u === "/sessions/1") return json(INFO);
+    if (u === "/sessions/1/matchdays/14") return json(view(matches));
+    return new Response("{}", { status: 404 });
+  });
+  location.hash = "#/pronos";
+  render(<App />);
+  await screen.findByText("Réessayer");
+  fail = false;
+  setOnline(false);
+  setOnline(true);
+  expect(await screen.findByText("Lens")).toBeTruthy();
 });
