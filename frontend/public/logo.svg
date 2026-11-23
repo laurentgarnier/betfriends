@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="512" height="512">
-  <rect width="120" height="120" rx="28" fill="#4f46e5"/>
+  <rect width="120" height="120" rx="28" fill="#ff5a1f"/>
   <rect x="16" y="34" width="38" height="52" rx="9" fill="#fff"/>
   <rect x="66" y="34" width="38" height="52" rx="9" fill="#fff"/>
-  <text x="35" y="73" font-size="36" font-weight="900" fill="#4f46e5" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">2</text>
-  <text x="85" y="73" font-size="36" font-weight="900" fill="#4f46e5" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">1</text>
+  <text x="35" y="73" font-size="36" font-weight="900" fill="#ff5a1f" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">2</text>
+  <text x="85" y="73" font-size="36" font-weight="900" fill="#ff5a1f" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">1</text>
   <rect x="55" y="57" width="10" height="5" rx="2" fill="#fff"/>
-  <path d="M44 24l8-8 8 8 8-8 8 8v6H44z" fill="#f59e0b"/>
+  <path d="M44 24l8-8 8 8 8-8 8 8v6H44z" fill="#111111"/>
 </svg>

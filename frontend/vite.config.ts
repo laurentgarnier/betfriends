@@ -18,8 +18,8 @@ export default defineConfig(({ mode }) => {
           start_url: "/betfriends/",
           scope: "/betfriends/",
           display: "standalone",
-          background_color: "#f5f5fb",
-          theme_color: "#4f46e5",
+          background_color: "#fafafa",
+          theme_color: "#ff5a1f",
           icons: [
             { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
             { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },

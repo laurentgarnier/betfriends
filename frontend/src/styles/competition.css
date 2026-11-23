@@ -61,7 +61,7 @@
 .club-next-opp { display: flex; align-items: center; gap: 8px; font-size: 1.1rem; font-weight: 700; }
 .club-next-date { margin: 4px 0 8px; }
 .club-next-pred { margin: 0 0 10px; }
-.x2-badge { margin-left: 8px; padding: 1px 6px; border-radius: 6px; background: var(--gold); color: #1e1b3a; font-size: 0.75rem; font-weight: 700; }
+.x2-badge { margin-left: 8px; padding: 1px 6px; border-radius: 6px; background: var(--gold); color: var(--on-gold); font-size: 0.75rem; font-weight: 700; }
 .club-venue { color: var(--muted); font-size: 0.85rem; }
 .club-opp { font: inherit; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .club-opp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -69,9 +69,9 @@
 .club-item { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .club-item:last-child { border-bottom: 0; }
 .club-score, .club-when { margin-left: auto; white-space: nowrap; }
-.res { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; font-size: 0.75rem; font-weight: 700; color: #fff; }
+.res { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; font-size: 0.75rem; font-weight: 700; color: var(--on-accent); }
 .res-V { background: var(--accent); }
 .res-N { background: var(--muted); }
-.res-D { background: var(--danger); }
+.res-D { background: var(--danger); color: #fff; }
 .club-invite { padding: 8px 0; text-align: center; }
 .club-invite a { color: var(--accent); font-weight: 700; }

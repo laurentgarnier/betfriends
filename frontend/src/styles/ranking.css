@@ -4,7 +4,7 @@
   flex: 1; font: inherit; padding: 8px 4px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--card); color: var(--text); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.rank-tab.active { background: var(--accent); color: var(--header-text); border-color: var(--accent); font-weight: 700; }
+.rank-tab.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
 .rank-md { position: static; margin: 0 0 12px; border: 1px solid var(--border); border-radius: 8px; }
 .rank-provisional { margin: 0 0 8px; font-size: 0.85rem; }
 

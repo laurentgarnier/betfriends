@@ -51,7 +51,7 @@
   border: 0;
   border-radius: 8px;
   background: var(--accent-btn);
-  color: #1e1b3a;
+  color: var(--on-accent);
   cursor: pointer;
 }
 .btn.secondary {
@@ -105,8 +105,8 @@
   z-index: 100;
 }
 .toast {
-  background: var(--header);
-  color: var(--header-text);
+  background: var(--text);
+  color: var(--bg);
   padding: 10px 16px;
   border-radius: 8px;
   max-width: 440px;
