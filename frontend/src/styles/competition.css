@@ -42,7 +42,7 @@
 
 .form-dots { display: inline-flex; gap: 3px; vertical-align: middle; }
 .form-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.form-V { background: var(--accent); }
+.form-V { background: var(--win); }
 .form-N { background: var(--muted); }
 .form-D { background: var(--danger); }
 
@@ -70,7 +70,7 @@
 .club-item:last-child { border-bottom: 0; }
 .club-score, .club-when { margin-left: auto; white-space: nowrap; }
 .res { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; font-size: 0.75rem; font-weight: 700; color: var(--on-accent); }
-.res-V { background: var(--accent); }
+.res-V { background: var(--win); color: var(--on-win); }
 .res-N { background: var(--muted); }
 .res-D { background: var(--danger); color: #fff; }
 .club-invite { padding: 8px 0; text-align: center; }

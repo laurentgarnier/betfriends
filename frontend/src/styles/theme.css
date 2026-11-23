@@ -18,6 +18,9 @@
   --danger: #ef4444;
   --gold: #f5b301;
   --on-gold: #1a1300;
+  /* Seule exception au « pas de vert » : la symbolique de la victoire (forme, résultats). */
+  --win: #16a34a;
+  --on-win: #ffffff;
   --admin-header: #1f2937;
 }
 
@@ -42,6 +45,8 @@
     --danger: #ef4444;
     --gold: #f5b301;
     --on-gold: #1a1300;
+    --win: #22c55e;
+    --on-win: #0a0a0a;
     --admin-header: #111827;
   }
 }

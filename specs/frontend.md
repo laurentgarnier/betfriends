@@ -154,7 +154,7 @@ Deux sous-onglets : **Journées** et **Classement**.
 
 #### Classement
 ✅ **Les 18 clubs affichés en entier** (pas de coupure « … »), colonnes dans l'ordre : **# · Club · Pts · J · Diff · Forme**.
-- Forme : 5 pastilles V / N / D (orange / gris / rouge), la plus récente à droite.
+- Forme : 5 pastilles V / N / D (vert / gris / rouge), la plus récente à droite.
 - Liseré de couleur à gauche pour les zones : Ligue des champions (bleu), autres coupes d'Europe (orange), relégation (rouge).
 - Club suivi surligné en jaune pâle + ⭐.
 - Toucher une ligne → fiche club.
@@ -201,7 +201,7 @@ Deux sous-onglets : **Journées** et **Classement**.
 
 ## 7. Charte visuelle
 
-- ✅ **Pas de vert** dans le thème. Les maquettes validées l'utilisaient (en-têtes, boutons) : seule leur **mise en page** est validée, les couleurs seront remplacées par la palette retenue.
+- ✅ **Pas de vert** dans le thème (exception : pastilles de victoire, voir plus bas). Les maquettes validées l'utilisaient (en-têtes, boutons) : seule leur **mise en page** est validée, les couleurs seront remplacées par la palette retenue.
 - ✅ Deux variantes de chaque couleur : thème clair et thème sombre.
 - ✅ Couleurs « métier » conservées dans les deux thèmes : rouge = direct, lanterne rouge, défaites, alertes ; jaune/or = joker X2, 1re place ; jaune pâle (clair) / ambre sombre (sombre) = club suivi.
 - ✅ Police système (`system-ui`), chiffres en gras pour les scores et les points ; écussons ronds des clubs (images `crest` de football-data.org).
@@ -226,7 +226,7 @@ Deux sous-onglets : **Journées** et **Classement**.
 | Joker X2, 1re place (texte `#1a1300`) | `--gold` / `--on-gold` | `#f5b301` | `#f5b301` |
 
 - ✅ Formes : cartes et listes aux coins arrondis 14–16 px, petits boutons et champs 9 px, bordures fines de 1 px ; barre d'onglets à plat sur la couleur de carte, onglet actif en orange.
-- ✅ Pastilles de forme : V = accent orange, N = gris, D = rouge (pas de vert).
+- ✅ Pastilles de forme et résultats du club : V = vert (`--win` : `#16a34a` clair / `#22c55e` sombre), N = gris, D = rouge. C'est la **seule exception** au « pas de vert » : le vert est réservé à la symbolique de la victoire.
 - ✅ Admin : en-tête `#1f2937` (clair) / `#111827` (sombre).
 - ✅ Couleur du navigateur (`theme-color`) : `#ff5a1f` en clair, `#0a0a0a` en sombre ; manifeste PWA : `theme_color` `#ff5a1f`, `background_color` `#fafafa`.
 - Les maquettes HTML sont conservées dans `.superpowers/brainstorm/` (non versionné) ; ce document en est la référence.
