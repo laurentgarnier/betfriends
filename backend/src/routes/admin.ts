@@ -1,0 +1,229 @@
+import { Hono } from "hono";
+import type { AuthUser, Env } from "../env";
+import { isLeague } from "../domain/competitions";
+import { hashPassword, newToken, tempPassword } from "../lib/crypto";
+import { ApiError } from "../lib/http";
+import { normalizePhone } from "../lib/phone";
+import { requireAdmin } from "../middleware/auth";
+import { ensureCompetition } from "../sync/footballData";
+import { readJson } from "./me";
+import { sessionStatus, type SessionRow } from "./sessions";
+
+type AppEnv = { Bindings: Env; Variables: { user: AuthUser } };
+export const adminRoutes = new Hono<AppEnv>();
+adminRoutes.use("*", requireAdmin);
+
+const bad = (code: string, msg: string) => new ApiError(400, code, msg);
+const now = () => new Date().toISOString();
+
+function parsePhone(v: unknown): string {
+  const p = typeof v === "string" ? normalizePhone(v) : null;
+  if (!p) throw bad("invalid_phone", "Numéro de téléphone invalide");
+  return p;
+}
+function parseText(v: unknown, field: string, max: number): string {
+  if (typeof v !== "string" || v.trim() === "" || v.trim().length > max) {
+    throw bad("invalid_" + field, `Champ ${field} invalide`);
+  }
+  return v.trim();
+}
+function parseInteger(v: unknown, field: string, min: number, max: number): number {
+  if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max) {
+    throw bad("invalid_" + field, `Champ ${field} invalide`);
+  }
+  return v;
+}
+function parsePassword(v: unknown): string | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v !== "string" || v.length < 8) throw bad("weak_password", "Le mot de passe doit faire au moins 8 caractères");
+  return v;
+}
+function paramId(v: string): number {
+  const n = Number(v);
+  if (!Number.isInteger(n)) throw new ApiError(404, "not_found", "Introuvable");
+  return n;
+}
+
+async function insertUser(db: D1Database, phone: string, password: string): Promise<number> {
+  const h = await hashPassword(password);
+  try {
+    const r = await db
+      .prepare(
+        "INSERT INTO users (phone, password_hash, password_salt, must_change_password, role, created_at) VALUES (?, ?, ?, 1, 'player', ?)",
+      )
+      .bind(phone, h, h.split("$")[2], now())
+      .run();
+    return r.meta.last_row_id as number;
+  } catch (e) {
+    if (String(e).includes("UNIQUE")) throw new ApiError(409, "phone_taken", "Ce numéro existe déjà");
+    throw e;
+  }
+}
+
+adminRoutes.post("/users", async (c) => {
+  const body = await readJson(c.req.raw);
+  const phone = parsePhone(body.phone);
+  const password = parsePassword(body.password) ?? tempPassword();
+  const id = await insertUser(c.env.DB, phone, password);
+  return c.json({ user: { id, phone }, password }, 201);
+});
+
+adminRoutes.post("/users/:id/reset-password", async (c) => {
+  const id = paramId(c.req.param("id"));
+  const db = c.env.DB;
+  const u = await db.prepare("SELECT id FROM users WHERE id = ?").bind(id).first();
+  if (!u) throw new ApiError(404, "not_found", "Utilisateur inconnu");
+  const password = tempPassword();
+  const h = await hashPassword(password);
+  await db.batch([
+    db
+      .prepare(
+        "UPDATE users SET password_hash = ?, password_salt = ?, must_change_password = 1, failed_logins = 0, locked_until = NULL WHERE id = ?",
+      )
+      .bind(h, h.split("$")[2], id),
+    db.prepare("DELETE FROM auth_tokens WHERE user_id = ?").bind(id),
+    db.prepare("UPDATE reset_requests SET handled_at = ? WHERE user_id = ? AND handled_at IS NULL").bind(now(), id),
+  ]);
+  return c.json({ password });
+});
+
+adminRoutes.patch("/users/:id", async (c) => {
+  const id = paramId(c.req.param("id"));
+  const body = await readJson(c.req.raw);
+  if (typeof body.active !== "boolean") throw bad("bad_request", "active (booléen) requis");
+  const db = c.env.DB;
+  const u = await db.prepare("SELECT id FROM users WHERE id = ?").bind(id).first();
+  if (!u) throw new ApiError(404, "not_found", "Utilisateur inconnu");
+  if (body.active) {
+    await db.prepare("UPDATE users SET active = 1 WHERE id = ?").bind(id).run();
+  } else {
+    await db.batch([
+      db.prepare("UPDATE users SET active = 0 WHERE id = ?").bind(id),
+      db.prepare("UPDATE session_members SET left_at = ? WHERE user_id = ? AND left_at IS NULL").bind(now(), id),
+      db.prepare("DELETE FROM auth_tokens WHERE user_id = ?").bind(id),
+    ]);
+  }
+  return c.json({ id, active: body.active });
+});
+
+adminRoutes.get("/reset-requests", async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT r.id, r.user_id, u.phone, u.pseudo, r.requested_at FROM reset_requests r
+       JOIN users u ON u.id = r.user_id WHERE r.handled_at IS NULL ORDER BY r.id`,
+  ).all<{ id: number; user_id: number; phone: string; pseudo: string | null; requested_at: string }>();
+  return c.json({
+    requests: rows.results.map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      phone: r.phone,
+      pseudo: r.pseudo,
+      requestedAt: r.requested_at,
+    })),
+  });
+});
+
+function sessionJson(s: SessionRow, status: string) {
+  return {
+    id: s.id,
+    name: s.name,
+    competitionCode: s.competition_code,
+    season: s.season,
+    startMatchday: s.start_matchday,
+    endMatchday: s.end_matchday,
+    stake: s.stake,
+    x2PerPlayer: s.x2_per_player,
+    inviteCode: s.invite_code,
+    status,
+  };
+}
+
+async function loadSession(db: D1Database, id: number): Promise<SessionRow> {
+  const s = await db.prepare("SELECT * FROM sessions WHERE id = ?").bind(id).first<SessionRow>();
+  if (!s) throw new ApiError(404, "not_found", "Session inconnue");
+  return s;
+}
+
+adminRoutes.post("/sessions", async (c) => {
+  const body = await readJson(c.req.raw);
+  const name = parseText(body.name, "name", 60);
+  if (typeof body.competition_code !== "string" || !isLeague(body.competition_code)) {
+    throw bad("invalid_competition", "Championnat invalide");
+  }
+  const start = parseInteger(body.start_matchday, "start_matchday", 1, 60);
+  const end = parseInteger(body.end_matchday, "end_matchday", 1, 60);
+  if (start > end) throw bad("invalid_matchdays", "Journées incohérentes");
+  const stake = parseText(body.stake, "stake", 200);
+  const x2 = body.x2_per_player === undefined ? 3 : parseInteger(body.x2_per_player, "x2_per_player", 0, 10);
+  const season = await ensureCompetition(c.env, body.competition_code);
+  const invite = newToken().slice(0, 10);
+  const db = c.env.DB;
+  const r = await db
+    .prepare(
+      `INSERT INTO sessions (name, competition_code, season, start_matchday, end_matchday, stake, x2_per_player, invite_code, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(name, body.competition_code, season, start, end, stake, x2, invite, now())
+    .run();
+  const s = await loadSession(db, r.meta.last_row_id as number);
+  return c.json({ session: sessionJson(s, await sessionStatus(db, s)) }, 201);
+});
+
+adminRoutes.patch("/sessions/:id", async (c) => {
+  const id = paramId(c.req.param("id"));
+  const body = await readJson(c.req.raw);
+  const db = c.env.DB;
+  const s = await loadSession(db, id);
+  const name = body.name !== undefined ? parseText(body.name, "name", 60) : undefined;
+  const stake = body.stake !== undefined ? parseText(body.stake, "stake", 200) : undefined;
+  const x2 = body.x2_per_player !== undefined ? parseInteger(body.x2_per_player, "x2_per_player", 0, 10) : undefined;
+  if ((stake !== undefined || x2 !== undefined) && (await sessionStatus(db, s)) !== "upcoming") {
+    throw new ApiError(409, "session_started", "La session a déjà commencé");
+  }
+  await db
+    .prepare("UPDATE sessions SET name = ?, stake = ?, x2_per_player = ? WHERE id = ?")
+    .bind(name ?? s.name, stake ?? s.stake, x2 ?? s.x2_per_player, id)
+    .run();
+  const u = await loadSession(db, id);
+  return c.json({ session: sessionJson(u, await sessionStatus(db, u)) });
+});
+
+adminRoutes.post("/sessions/:id/members", async (c) => {
+  const id = paramId(c.req.param("id"));
+  const body = await readJson(c.req.raw);
+  const phone = parsePhone(body.phone);
+  const db = c.env.DB;
+  await loadSession(db, id);
+  let user = await db.prepare("SELECT id FROM users WHERE phone = ?").bind(phone).first<{ id: number }>();
+  let password: string | undefined;
+  if (!user) {
+    password = tempPassword();
+    user = { id: await insertUser(db, phone, password) };
+  }
+  const m = await db
+    .prepare("SELECT left_at FROM session_members WHERE session_id = ? AND user_id = ?")
+    .bind(id, user.id)
+    .first<{ left_at: string | null }>();
+  let status: 200 | 201 = 200;
+  if (!m) {
+    await db
+      .prepare("INSERT INTO session_members (session_id, user_id, joined_at) VALUES (?, ?, ?)")
+      .bind(id, user.id, now())
+      .run();
+    status = 201;
+  } else if (m.left_at !== null) {
+    await db.prepare("UPDATE session_members SET left_at = NULL WHERE session_id = ? AND user_id = ?").bind(id, user.id).run();
+  }
+  return c.json({ userId: user.id, phone, created: password !== undefined, ...(password ? { password } : {}) }, status);
+});
+
+adminRoutes.delete("/sessions/:id/members/:userId", async (c) => {
+  const id = paramId(c.req.param("id"));
+  const userId = paramId(c.req.param("userId"));
+  const r = await c.env.DB.prepare(
+    "UPDATE session_members SET left_at = ? WHERE session_id = ? AND user_id = ? AND left_at IS NULL",
+  )
+    .bind(now(), id, userId)
+    .run();
+  if (r.meta.changes === 0) throw new ApiError(404, "not_found", "Membre inconnu");
+  return c.body(null, 204);
+});

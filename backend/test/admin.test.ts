@@ -1,0 +1,177 @@
+import { env } from "cloudflare:test";
+import { beforeEach, describe, expect, it } from "vitest";
+import { api, createAdmin, loginAs, nowPlus } from "./helpers";
+
+const post = (path: string, body: unknown, token?: string) =>
+  api(path, { method: "POST", body: JSON.stringify(body) }, token);
+const patch = (path: string, body: unknown, token?: string) =>
+  api(path, { method: "PATCH", body: JSON.stringify(body) }, token);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const json = async (r: Response): Promise<any> => r.json();
+
+const SESSION = { name: "Les potes", competition_code: "FL1", start_matchday: 1, end_matchday: 10, stake: "Un resto" };
+
+async function seedMatch(season: number, matchday: number, kickoff: string, status = "SCHEDULED") {
+  await env.DB.prepare("INSERT OR IGNORE INTO teams (id, name) VALUES (1, 'A'), (2, 'B')").run();
+  await env.DB.prepare(
+    `INSERT INTO matches (id, competition_code, season, matchday, kickoff_utc, home_team_id, away_team_id, status, updated_at)
+     VALUES (?, 'FL1', ?, ?, ?, 1, 2, ?, ?)`,
+  )
+    .bind(matchday * 100 + Math.floor(Math.random() * 99), season, matchday, kickoff, status, kickoff)
+    .run();
+}
+
+describe("admin", () => {
+  let admin: string;
+  beforeEach(async () => {
+    for (const t of [
+      "x2_uses", "match_points", "predictions", "matches", "session_members", "sessions", "competitions",
+      "favorite_teams", "reset_requests", "auth_tokens", "teams", "users",
+    ]) {
+      await env.DB.prepare(`DELETE FROM ${t}`).run();
+    }
+    admin = await createAdmin();
+  });
+
+  async function newSession(token = admin, extra: object = {}) {
+    const r = await post("/admin/sessions", { ...SESSION, ...extra }, token);
+    expect(r.status).toBe(201);
+    return (await json(r)).session;
+  }
+
+  it("un joueur ne peut pas appeler /admin/*", async () => {
+    const u = await json(await post("/admin/users", { phone: "0611111111" }, admin));
+    const player = await loginAs("+33611111111", u.password);
+    expect((await post("/admin/users", { phone: "0622222222" }, player)).status).toBe(403);
+    expect((await api("/admin/reset-requests", {}, player)).status).toBe(403);
+    expect((await post("/admin/users", { phone: "0622222222" })).status).toBe(401);
+  });
+
+  it("création de session refusée pour une coupe ou des journées incohérentes", async () => {
+    expect((await post("/admin/sessions", { ...SESSION, competition_code: "CL" }, admin)).status).toBe(400);
+    expect((await post("/admin/sessions", { ...SESSION, start_matchday: 20, end_matchday: 10 }, admin)).status).toBe(400);
+    expect((await post("/admin/sessions", { ...SESSION, start_matchday: 0 }, admin)).status).toBe(400);
+    expect((await post("/admin/sessions", { ...SESSION, name: "  " }, admin)).status).toBe(400);
+    expect((await post("/admin/sessions", { ...SESSION, x2_per_player: 11 }, admin)).status).toBe(400);
+    const s = await newSession();
+    expect(s.x2PerPlayer).toBe(3);
+    expect(s.inviteCode).toHaveLength(10);
+    expect(s.status).toBe("upcoming");
+  });
+
+  it("création de compte : mot de passe généré, doublon refusé, téléphone invalide", async () => {
+    const r = await post("/admin/users", { phone: "06 11 22 33 44" }, admin);
+    expect(r.status).toBe(201);
+    const b = await json(r);
+    expect(b.user.phone).toBe("+33611223344");
+    expect(b.password).toHaveLength(8);
+    expect((await post("/admin/users", { phone: "+33611223344" }, admin)).status).toBe(409);
+    expect((await post("/admin/users", { phone: "abc" }, admin)).status).toBe(400);
+    const r2 = await json(await post("/admin/users", { phone: "0699999999", password: "motdepasse" }, admin));
+    expect(r2.password).toBe("motdepasse");
+  });
+
+  it("ajout d'un membre : nouveau compte avec mot de passe, puis compte existant rattaché sans mot de passe", async () => {
+    const s1 = await newSession();
+    const s2 = await newSession(admin, { name: "Autre" });
+    const r1 = await post(`/admin/sessions/${s1.id}/members`, { phone: "0633333333" }, admin);
+    expect(r1.status).toBe(201);
+    const b1 = await json(r1);
+    expect(b1.created).toBe(true);
+    expect(b1.password).toHaveLength(8);
+    const r2 = await post(`/admin/sessions/${s2.id}/members`, { phone: "+33633333333" }, admin);
+    expect(r2.status).toBe(201);
+    const b2 = await json(r2);
+    expect(b2.created).toBe(false);
+    expect("password" in b2).toBe(false);
+    // déjà membre actif : idempotent
+    const r3 = await post(`/admin/sessions/${s2.id}/members`, { phone: "+33633333333" }, admin);
+    expect(r3.status).toBe(200);
+    expect((await json(r3)).created).toBe(false);
+  });
+
+  it("retrait puis réintégration d'un membre ; /me reflète left", async () => {
+    const s = await newSession();
+    const b = await json(await post(`/admin/sessions/${s.id}/members`, { phone: "0644444444" }, admin));
+    const tok = await loginAs("+33644444444", b.password);
+    expect((await api(`/admin/sessions/${s.id}/members/${b.userId}`, { method: "DELETE" }, admin)).status).toBe(204);
+    expect((await json(await api("/me", {}, tok))).sessions[0].left).toBe(true);
+    expect((await api(`/sessions/${s.id}`, {}, tok)).status).toBe(403);
+    const again = await post(`/admin/sessions/${s.id}/members`, { phone: "0644444444" }, admin);
+    expect(again.status).toBe(200);
+    expect((await json(await api("/me", {}, tok))).sessions[0].left).toBe(false);
+    expect((await api(`/sessions/${s.id}`, {}, tok)).status).toBe(200);
+  });
+
+  it("le lien d'invitation ne donne pas accès à une session dont on n'est pas membre", async () => {
+    const s = await newSession();
+    const j = await api(`/join/${s.inviteCode}`);
+    expect(j.status).toBe(200);
+    expect(await json(j)).toEqual({ name: "Les potes", competitionCode: "FL1", stake: "Un resto" });
+    expect((await api("/join/inconnu")).status).toBe(404);
+    const u = await json(await post("/admin/users", { phone: "0655555555" }, admin));
+    const tok = await loginAs("+33655555555", u.password);
+    expect((await api(`/sessions/${s.id}`, {}, tok)).status).toBe(403);
+    expect((await api("/sessions/9999", {}, tok)).status).toBe(404);
+  });
+
+  it("GET /sessions/:id : membre (x2Left, pas d'inviteCode) et admin (inviteCode)", async () => {
+    const s = await newSession();
+    const b = await json(await post(`/admin/sessions/${s.id}/members`, { phone: "0666666666" }, admin));
+    const tok = await loginAs("+33666666666", b.password);
+    const g = await json(await api(`/sessions/${s.id}`, {}, tok));
+    expect(g.x2Left).toBe(3);
+    expect(g.status).toBe("upcoming");
+    expect(g.inviteCode).toBeUndefined();
+    expect(g.nextMatchday).toBe(10);
+    const ga = await json(await api(`/sessions/${s.id}`, {}, admin));
+    expect(ga.inviteCode).toBe(s.inviteCode);
+  });
+
+  it("modification de session : enjeu figé une fois la session commencée", async () => {
+    const s = await newSession();
+    const ok = await patch(`/admin/sessions/${s.id}`, { stake: "Une bière", x2_per_player: 2 }, admin);
+    expect(ok.status).toBe(200);
+    expect((await json(ok)).session.stake).toBe("Une bière");
+    await seedMatch(s.season, 3, nowPlus(-60), "LIVE");
+    const ko = await patch(`/admin/sessions/${s.id}`, { stake: "Autre" }, admin);
+    expect(ko.status).toBe(409);
+    expect((await json(ko)).error.code).toBe("session_started");
+    expect((await patch(`/admin/sessions/${s.id}`, { name: "Renommée" }, admin)).status).toBe(200);
+    const g = await json(await api(`/sessions/${s.id}`, {}, admin));
+    expect(g.status).toBe("running");
+    expect(g.name).toBe("Renommée");
+  });
+
+  it("réinitialisation : nouveau mot de passe, jetons révoqués, demande clôturée", async () => {
+    const u = await json(await post("/admin/users", { phone: "0677777777" }, admin));
+    const tok = await loginAs("+33677777777", u.password);
+    await env.DB.prepare("INSERT INTO reset_requests (user_id, requested_at) VALUES (?, ?)").bind(u.user.id, nowPlus(0)).run();
+    const list = await json(await api("/admin/reset-requests", {}, admin));
+    expect(list.requests.length).toBeGreaterThan(0);
+    expect(list.requests[0].phone).toBe("+33677777777");
+    const r = await post(`/admin/users/${u.user.id}/reset-password`, {}, admin);
+    expect(r.status).toBe(200);
+    const { password } = await json(r);
+    expect(password).toHaveLength(8);
+    expect((await api("/me", {}, tok)).status).toBe(401);
+    const tok2 = await loginAs("+33677777777", password);
+    expect((await json(await api("/me", {}, tok2))).mustChangePassword).toBe(true);
+    expect((await json(await api("/admin/reset-requests", {}, admin))).requests).toHaveLength(0);
+  });
+
+  it("désactivation : left_at renseigné partout et connexion refusée ; réactivation du compte seul", async () => {
+    const s = await newSession();
+    const b = await json(await post(`/admin/sessions/${s.id}/members`, { phone: "0688888888" }, admin));
+    const tok = await loginAs("+33688888888", b.password);
+    const r = await patch(`/admin/users/${b.userId}`, { active: false }, admin);
+    expect(r.status).toBe(200);
+    const m = await env.DB.prepare("SELECT left_at FROM session_members WHERE user_id = ?").bind(b.userId).first<{ left_at: string | null }>();
+    expect(m!.left_at).not.toBeNull();
+    expect((await api("/me", {}, tok)).status).toBe(401);
+    expect((await post("/auth/login", { phone: "+33688888888", password: b.password })).status).toBe(401);
+    expect((await patch(`/admin/users/${b.userId}`, { active: true }, admin)).status).toBe(200);
+    const tok2 = await loginAs("+33688888888", b.password);
+    expect((await json(await api("/me", {}, tok2))).sessions[0].left).toBe(true);
+  });
+});

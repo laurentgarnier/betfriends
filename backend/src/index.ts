@@ -4,7 +4,9 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { AuthUser, Env } from "./env";
 import { ApiError, errorBody } from "./lib/http";
 import { authRoutes, bootstrapRoutes } from "./routes/auth";
+import { adminRoutes } from "./routes/admin";
 import { meRoutes } from "./routes/me";
+import { joinRoutes, sessionRoutes } from "./routes/sessions";
 
 export const app = new Hono<{ Bindings: Env; Variables: { user: AuthUser } }>();
 
@@ -31,6 +33,9 @@ app.get("/health", (c) => c.json({ ok: true }));
 // bootstrap public, monté avant tout futur routeur /admin protégé
 app.route("/admin/bootstrap", bootstrapRoutes);
 app.route("/auth", authRoutes);
+app.route("/admin", adminRoutes);
+app.route("/join", joinRoutes);
+app.route("/sessions", sessionRoutes);
 app.route("/me", meRoutes);
 
 export default {
