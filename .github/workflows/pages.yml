@@ -32,6 +32,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm test
+      - name: Vérifier VITE_API_URL
+        run: test -n "$VITE_API_URL" || (echo "::error::Variable de dépôt VITE_API_URL manquante" && exit 1)
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
       - run: npm run build
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
