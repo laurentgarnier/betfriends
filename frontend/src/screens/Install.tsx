@@ -12,6 +12,11 @@ if (typeof window !== "undefined") {
   });
 }
 
+/** Réinitialise l'événement mémorisé (tests uniquement). */
+export function resetInstallForTests(): void {
+  deferred = null;
+}
+
 function alreadyShown(): boolean {
   try {
     return localStorage.getItem(KEY) !== null;

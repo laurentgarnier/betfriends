@@ -117,14 +117,27 @@ it("la synchro cotes appelle POST /admin/sync/odds", async () => {
 
 it("l'export télécharge le CSV avec le jeton", async () => {
   handlers["GET /admin/sync-log?limit=50"] = () => json(200, { entries: [] });
+  const origCreate = URL.createObjectURL;
+  const origRevoke = URL.revokeObjectURL;
   const create = vi.fn(() => "blob:x");
   (URL as any).createObjectURL = create;
   (URL as any).revokeObjectURL = vi.fn();
-  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-  handlers["GET /admin/export/users.csv"] = () => new Response("a,b", { status: 200, headers: { "Content-Type": "text/csv" } });
-  open("#/admin/sync");
-  fireEvent.click(await screen.findByText("users.csv"));
-  await waitFor(() => expect(click).toHaveBeenCalled());
-  expect(create).toHaveBeenCalled();
-  click.mockRestore();
+  const downloads: string[] = [];
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    downloads.push(this.download);
+  });
+  try {
+    handlers["GET /admin/export/users.csv"] = () => new Response("a,b", { status: 200, headers: { "Content-Type": "text/csv" } });
+    open("#/admin/sync");
+    fireEvent.click(await screen.findByText("users.csv"));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(create).toHaveBeenCalled();
+    expect(downloads).toEqual(["users.csv"]);
+    const f = (fetch as any).mock.calls.find((c: any[]) => String(c[0]).endsWith("/admin/export/users.csv"));
+    expect(new Headers(f[1].headers).get("Authorization")).toBe("Bearer tok");
+  } finally {
+    click.mockRestore();
+    (URL as any).createObjectURL = origCreate;
+    (URL as any).revokeObjectURL = origRevoke;
+  }
 });

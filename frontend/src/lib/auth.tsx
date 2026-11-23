@@ -1,7 +1,7 @@
 import { createContext } from "preact";
 import type { ComponentChildren } from "preact";
 import { useCallback, useContext, useEffect, useMemo, useState } from "preact/hooks";
-import { api, getToken, setToken } from "./api";
+import { api, clearApiCache, getToken, setToken } from "./api";
 import type { LoginResponse, Me } from "./types";
 
 type AuthValue = {
@@ -47,6 +47,7 @@ export function AuthProvider({ children }: { children: ComponentChildren }) {
 
   const login = useCallback(async (phone: string, password: string) => {
     const r = await api<LoginResponse>("POST", "/auth/login", { phone, password });
+    await clearApiCache();
     setToken(r.token);
     setMe(r.user);
   }, []);
@@ -58,6 +59,7 @@ export function AuthProvider({ children }: { children: ComponentChildren }) {
       // déconnexion locale quoi qu'il arrive
     }
     setToken(null);
+    await clearApiCache();
     setMe(null);
   }, []);
 

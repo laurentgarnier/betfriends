@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { Install } from "../src/screens/Install";
+import { Install, resetInstallForTests } from "../src/screens/Install";
 
 const setUA = (ua: string) => Object.defineProperty(navigator, "userAgent", { value: ua, configurable: true });
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1";
@@ -8,6 +8,7 @@ const mm = (matches: boolean) => (q: string) => ({ matches, media: q, addEventLi
 
 beforeEach(() => {
   localStorage.clear();
+  resetInstallForTests();
   vi.stubGlobal("matchMedia", mm(false));
 });
 afterEach(() => {
@@ -22,7 +23,7 @@ it("iPhone Safari : affiche les instructions, une seule fois", async () => {
   expect(localStorage.getItem("bf.installShown")).toBe("1");
   unmount();
   render(<Install />);
-  await new Promise((r) => setTimeout(r, 20));
+  await act(async () => {});
   expect(screen.queryByText(/Sur l'écran d'accueil/)).toBeNull();
 });
 
@@ -30,7 +31,7 @@ it("rien quand l'application est déjà installée", async () => {
   setUA(IPHONE);
   vi.stubGlobal("matchMedia", mm(true));
   render(<Install />);
-  await new Promise((r) => setTimeout(r, 20));
+  await act(async () => {});
   expect(screen.queryByText(/Sur l'écran d'accueil/)).toBeNull();
 });
 

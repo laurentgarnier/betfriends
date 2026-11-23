@@ -19,6 +19,15 @@ export function getToken(): string | null {
   }
 }
 
+/** Vide le cache Workbox de l'API (partagé entre comptes : la clé est l'URL seule). */
+export async function clearApiCache(): Promise<void> {
+  try {
+    await window.caches?.delete("api");
+  } catch {
+    // cache indisponible : rien à purger
+  }
+}
+
 export function setToken(t: string | null): void {
   try {
     if (t === null) localStorage.removeItem(TOKEN_KEY);
@@ -62,6 +71,7 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
   if (!res.ok) {
     if (res.status === 401) {
       setToken(null);
+      void clearApiCache();
       window.dispatchEvent(new Event("bf:logout"));
     }
     const err = (data as { error?: { code?: string; message?: string } } | undefined)?.error;

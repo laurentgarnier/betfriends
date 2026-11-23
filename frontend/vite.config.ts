@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => {
                   // generateSW sérialise la fonction : l'origine est donc injectée comme littéral.
                   urlPattern: new Function(
                     "ctx",
-                    `const { url, request } = ctx; return request.method === "GET" && url.href.startsWith(${JSON.stringify(apiOrigin + "/")}) && !url.pathname.startsWith("/admin");`,
+                    `const { url, request } = ctx; return request.method === "GET" && url.href.startsWith(${JSON.stringify(apiOrigin + "/")}) && !url.href.startsWith(${JSON.stringify(apiOrigin + "/admin")});`,
                   ) as unknown as ({ url, request }: { url: URL; request: Request }) => boolean,
                   handler: "NetworkFirst",
                   method: "GET",

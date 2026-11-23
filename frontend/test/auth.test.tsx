@@ -60,6 +60,42 @@ it("un 401 déconnecte", async () => {
   expect(getToken()).toBeNull();
 });
 
+it("le cache API est vidé à la connexion", async () => {
+  const del = vi.fn(async () => true);
+  vi.stubGlobal("caches", { delete: del });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(200, { token: "tok", user: ME })));
+  render(<AuthProvider><Probe /></AuthProvider>);
+  await screen.findByText("déconnecté");
+  await act(async () => {
+    await ctx.login("0612345678", "secret123");
+  });
+  expect(del).toHaveBeenCalledWith("api");
+});
+
+it("le cache API est vidé sur un 401", async () => {
+  const del = vi.fn(async () => true);
+  vi.stubGlobal("caches", { delete: del });
+  setToken("t");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { error: { code: "unauthorized", message: "x" } })));
+  render(<AuthProvider><Probe /></AuthProvider>);
+  await screen.findByText("déconnecté");
+  await waitFor(() => expect(del).toHaveBeenCalledWith("api"));
+});
+
+it("le cache API est vidé à la déconnexion", async () => {
+  const del = vi.fn(async () => true);
+  vi.stubGlobal("caches", { delete: del });
+  setToken("t");
+  const fetchMock = vi.fn().mockResolvedValueOnce(json(200, ME)).mockResolvedValueOnce(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<AuthProvider><Probe /></AuthProvider>);
+  await screen.findByText("connecté Zizou");
+  await act(async () => {
+    await ctx.logout();
+  });
+  expect(del).toHaveBeenCalledWith("api");
+});
+
 it("logout efface le jeton et le profil", async () => {
   setToken("t");
   const fetchMock = vi.fn().mockResolvedValueOnce(json(200, ME)).mockResolvedValueOnce(new Response(null, { status: 204 }));
