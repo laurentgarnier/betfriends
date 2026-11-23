@@ -6,7 +6,7 @@ import { PullToRefresh } from "../components/PullToRefresh";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { dayKey, formatDayHeader } from "../lib/format";
-import { useAsync, useLive } from "../lib/hooks";
+import { useAsync, useLive, useVisible } from "../lib/hooks";
 import { navigate, useRoute } from "../lib/router";
 import { useSelectedSession } from "../lib/session";
 import type { MatchdayMatch, MatchdayView, MeSession, SessionInfo } from "../lib/types";
@@ -47,6 +47,18 @@ function PronosBody({ session }: { session: MeSession }) {
     setNow(n);
     if (view.data?.matches.some((m) => isLive(m, n))) view.reload();
   });
+  const visible = useVisible();
+  useEffect(() => {
+    if (watched || !visible || !view.data) return;
+    const entries = view.data.matches
+      .filter((m) => !OVER.has(m.status) && Date.parse(m.kickoffUtc) > now)
+      .map((m) => Date.parse(m.kickoffUtc) - 15 * 60_000);
+    if (entries.length === 0) return;
+    const delay = Math.max(0, Math.min(...entries) - Date.now());
+    if (delay > 24 * 3600_000) return;
+    const id = setTimeout(() => setNow(Date.now()), delay);
+    return () => clearTimeout(id);
+  }, [watched, visible, view.data, now]);
   const stuck = md === null || !!info.error;
   const onOnline = useRef<() => void>(() => {});
   onOnline.current = () => {

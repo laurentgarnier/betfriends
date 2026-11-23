@@ -187,3 +187,37 @@ it("retour en ligne après un échec initial recharge la session et la journée"
   setOnline(true);
   expect(await screen.findByText("Lens")).toBeTruthy();
 });
+
+it("un match dans 45 minutes entre dans la fenêtre à T-15 puis recharge après le coup d'envoi", async () => {
+  vi.useRealTimers();
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
+  vi.setSystemTime(new Date("2026-11-27T19:00:00Z"));
+  location.hash = "#/pronos";
+  render(<App />);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+  });
+  for (let k = 0; k < 6; k++) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+  }
+  expect(screen.getByText("Lens")).toBeTruthy();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+  });
+  const before = dayCalls();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+  });
+  expect(dayCalls()).toBe(before);
+  for (let k = 0; k < 37; k++) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000); // de T-14 à bien après le coup d'envoi
+    });
+  }
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300);
+  });
+  expect(dayCalls()).toBeGreaterThan(before);
+});
