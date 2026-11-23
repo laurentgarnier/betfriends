@@ -14,6 +14,11 @@ import { Pronos } from "./screens/Pronos";
 import { Ranking } from "./screens/Ranking";
 import { ResetRequest } from "./screens/ResetRequest";
 import { Stats } from "./screens/Stats";
+import { AdminHome } from "./screens/admin/AdminHome";
+import { NewSession } from "./screens/admin/NewSession";
+import { ResetRequests } from "./screens/admin/ResetRequests";
+import { SessionMembers } from "./screens/admin/SessionMembers";
+import { Users } from "./screens/admin/Users";
 
 const TITLES: Record<string, string> = {
   "/pronos": "Pronos",
@@ -38,13 +43,22 @@ function Routes() {
   const isPublic = path === "/login" || path === "/reset" || join !== null;
   const stats = matchPath("/stats/:userId", path);
   const club = matchPath("/club/:teamId", path);
-  const known = path === "/welcome" || path === "/profile" || path in TITLES || stats !== null || club !== null || isPublic;
+  const adminSession = matchPath("/admin/sessions/:id", path);
+  const adminRoute =
+    path === "/admin" ||
+    path === "/admin/sessions/new" ||
+    path === "/admin/users" ||
+    path === "/admin/resets" ||
+    (adminSession !== null && /^\d+$/.test(adminSession.id!));
+  const known =
+    path === "/welcome" || path === "/profile" || path in TITLES || stats !== null || club !== null || isPublic || adminRoute;
 
   let redirect: string | null = null;
   if (!loading) {
     if (!me) redirect = isPublic ? null : "/login";
     else if (me.mustChangePassword || !me.pseudo) redirect = path === "/welcome" ? null : "/welcome";
     else if (path === "/login" || path === "/welcome" || !known) redirect = "/pronos";
+    else if (adminRoute && me.role !== "admin") redirect = "/pronos";
   }
 
   useEffect(() => {
@@ -63,6 +77,11 @@ function Routes() {
   if (join) return <Join code={join.code!} />;
   if (path === "/welcome") return <FirstLogin />;
   if (path === "/profile") return <Profile />;
+  if (path === "/admin") return <AdminHome />;
+  if (path === "/admin/sessions/new") return <NewSession />;
+  if (adminSession) return <SessionMembers id={Number(adminSession.id)} />;
+  if (path === "/admin/users") return <Users />;
+  if (path === "/admin/resets") return <ResetRequests />;
   if (path === "/pronos") return <Pronos />;
   if (path === "/ranking") return <Ranking />;
   if (path === "/stats" || stats) return <Stats />;

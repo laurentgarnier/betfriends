@@ -6,5 +6,6 @@ import "./styles/layout.css";
 import "./styles/pronos.css";
 import "./styles/ranking.css";
 import "./styles/competition.css";
+import "./styles/admin.css";
 
 render(<App />, document.getElementById("app")!);

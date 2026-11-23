@@ -1,0 +1,46 @@
+import { Sheet } from "../../components/Sheet";
+import { showToast } from "../../components/Toast";
+
+export type VoletData = { phone: string; password?: string; message: string };
+
+export function Volet({ data, onClose }: { data: VoletData | null; onClose: () => void }) {
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(data!.message);
+      showToast("Message copié");
+    } catch {
+      showToast("Copie impossible", "error");
+    }
+  };
+  const share = async () => {
+    try {
+      await navigator.share({ text: data!.message });
+    } catch {
+      // partage annulé
+    }
+  };
+  return (
+    <Sheet open={data !== null} onClose={onClose}>
+      {data && (
+        <div class="volet">
+          <h2>{data.password ? "Identifiants à transmettre" : "Parieur ajouté"}</h2>
+          <p class="muted">{data.phone}</p>
+          {data.password && <div class="volet-pw">{data.password}</div>}
+          <pre class="volet-msg">{data.message}</pre>
+          <button type="button" class="btn" onClick={copy}>
+            📋 Copier le message
+          </button>
+          {canShare && (
+            <button type="button" class="btn secondary" onClick={share}>
+              Partager
+            </button>
+          )}
+          <button type="button" class="btn secondary" onClick={onClose}>
+            Fermer
+          </button>
+        </div>
+      )}
+    </Sheet>
+  );
+}

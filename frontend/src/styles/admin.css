@@ -1,0 +1,172 @@
+.admin-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--admin-header);
+  color: #fff;
+}
+.admin-header h1 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.admin-back {
+  font: inherit;
+  background: none;
+  border: 0;
+  color: #fff;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+.admin-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.admin-h {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.admin-alert {
+  display: block;
+  background: var(--danger);
+  color: #fff;
+  padding: 12px;
+  border-radius: 10px;
+  text-decoration: none;
+  font-weight: 700;
+}
+.admin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+.admin-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.admin-status {
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.admin-status.running {
+  color: var(--danger);
+  font-weight: 700;
+}
+.admin .btn {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+.admin .btn.danger {
+  background: var(--danger);
+  color: #fff;
+}
+.admin-tools {
+  display: flex;
+  flex-direction: column;
+}
+.admin-tools a {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px;
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 1px solid var(--border);
+}
+.admin-tools a:last-child {
+  border-bottom: 0;
+}
+.admin-badge {
+  background: var(--danger);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.admin-row {
+  display: flex;
+  gap: 12px;
+}
+.admin-row label {
+  flex: 1;
+}
+.admin-stepper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.admin-stepper span {
+  flex: 1;
+}
+.admin-stepper .btn {
+  width: 40px;
+  padding: 6px 0;
+}
+.admin-members {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin-member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.admin-member.left {
+  opacity: 0.55;
+}
+.admin-member-main {
+  min-width: 0;
+}
+.admin-tag {
+  margin-left: 8px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+.admin-more {
+  font: inherit;
+  font-size: 1.3rem;
+  background: none;
+  border: 0;
+  color: var(--text);
+  cursor: pointer;
+}
+.danger-text {
+  color: var(--danger);
+}
+.volet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.volet-pw {
+  font-family: ui-monospace, monospace;
+  font-size: 2rem;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 0.05em;
+  word-break: break-all;
+}
+.volet-msg {
+  white-space: pre-wrap;
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 10px;
+  margin: 0;
+  font: inherit;
+}
