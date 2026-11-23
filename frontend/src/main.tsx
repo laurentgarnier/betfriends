@@ -3,5 +3,6 @@ import { App } from "./app";
 import "./styles/theme.css";
 import "./styles/access.css";
 import "./styles/layout.css";
+import "./styles/pronos.css";
 
 render(<App />, document.getElementById("app")!);

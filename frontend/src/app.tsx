@@ -8,6 +8,7 @@ import { FirstLogin } from "./screens/FirstLogin";
 import { Join } from "./screens/Join";
 import { Login } from "./screens/Login";
 import { Profile } from "./screens/Profile";
+import { Pronos } from "./screens/Pronos";
 import { ResetRequest } from "./screens/ResetRequest";
 
 const TITLES: Record<string, string> = {
@@ -56,6 +57,7 @@ function Routes() {
   if (join) return <Join code={join.code!} />;
   if (path === "/welcome") return <FirstLogin />;
   if (path === "/profile") return <Profile />;
+  if (path === "/pronos") return <Pronos />;
   return <Placeholder title={TITLES[path] ?? "Pronos"} />;
 }
 

@@ -1,0 +1,133 @@
+import { EmptyState } from "../components/EmptyState";
+import { Layout } from "../components/Layout";
+import { MatchRow } from "../components/MatchRow";
+import { api } from "../lib/api";
+import { useAuth } from "../lib/auth";
+import { dayKey, formatDayHeader } from "../lib/format";
+import { useAsync } from "../lib/hooks";
+import { navigate, useRoute } from "../lib/router";
+import { useSelectedSession } from "../lib/session";
+import type { MatchdayMatch, MatchdayView, MeSession, SessionInfo } from "../lib/types";
+
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+function PronosBody({ session }: { session: MeSession }) {
+  const { me } = useAuth();
+  const { sessions } = useSelectedSession();
+  const { query } = useRoute();
+  const info = useAsync(() => api<SessionInfo>("GET", `/sessions/${session.id}`), [session.id]);
+
+  const asked = Number(query.get("matchday"));
+  const fromQuery = query.has("matchday") && Number.isInteger(asked) ? asked : null;
+  const base = fromQuery ?? info.data?.nextMatchday ?? null;
+  const md = base === null ? null : clamp(base, session.startMatchday, session.endMatchday);
+
+  const view = useAsync<MatchdayView | null>(
+    () => (md === null ? Promise.resolve(null) : api<MatchdayView>("GET", `/sessions/${session.id}/matchdays/${md}`)),
+    [session.id, md],
+  );
+
+  if (md === null) {
+    if (info.error) return <Retry text={info.error.message} onRetry={info.reload} />;
+    return <p class="muted">Chargement…</p>;
+  }
+
+  const data = view.data && view.data.matchday === md ? view.data : null;
+  const matches = data ? [...data.matches].sort((a, b) => a.kickoffUtc.localeCompare(b.kickoffUtc)) : [];
+  const x2Total = info.data?.x2PerPlayer;
+  const x2Left = data?.x2Left ?? info.data?.x2Left;
+  const x2Available = !!data && data.x2Left > 0 && !data.matches.some((m) => m.myX2);
+  const favTeamId = me?.favorites.find((f) => f.competitionCode === session.competitionCode)?.teamId ?? null;
+  const alsoFor = sessions
+    .filter(
+      (s) =>
+        s.id !== session.id &&
+        !s.left &&
+        s.competitionCode === session.competitionCode &&
+        s.season === session.season &&
+        s.startMatchday <= md &&
+        md <= s.endMatchday,
+    )
+    .map((s) => s.name);
+
+  const go = (n: number) => navigate(`/pronos?matchday=${n}`);
+
+  const groups: { key: string; iso: string; matches: MatchdayMatch[] }[] = [];
+  for (const m of matches) {
+    const key = dayKey(m.kickoffUtc);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.matches.push(m);
+    else groups.push({ key, iso: m.kickoffUtc, matches: [m] });
+  }
+
+  return (
+    <div class="pronos">
+      <div class="md-bar">
+        <button
+          type="button"
+          class="md-nav"
+          aria-label="Journée précédente"
+          disabled={md <= session.startMatchday}
+          onClick={() => go(md - 1)}
+        >
+          ‹
+        </button>
+        <span class="md-title">{data ? `Journée ${md} · ${data.predictedCount}/${data.matches.length} pronos` : `Journée ${md}`}</span>
+        <span class="md-x2">{x2Left !== undefined && x2Total !== undefined ? `X2 : ${x2Left}/${x2Total}` : ""}</span>
+        <button
+          type="button"
+          class="md-nav"
+          aria-label="Journée suivante"
+          disabled={md >= session.endMatchday}
+          onClick={() => go(md + 1)}
+        >
+          ›
+        </button>
+      </div>
+      {!data ? (
+        view.error ? (
+          <Retry text={view.error.message} onRetry={view.reload} />
+        ) : (
+          <p class="muted">Chargement…</p>
+        )
+      ) : matches.length === 0 ? (
+        <EmptyState text="Aucun match pour cette journée" />
+      ) : (
+        groups.map((g) => (
+          <section key={g.key} class="md-day">
+            <h2 class="day-header">{formatDayHeader(g.iso)}</h2>
+            <ul class="match-list">
+              {g.matches.map((m) => (
+                <MatchRow
+                  key={m.id}
+                  match={m}
+                  sessionId={session.id}
+                  favTeamId={favTeamId}
+                  x2Available={x2Available}
+                  alsoFor={alsoFor}
+                  onChanged={view.reload}
+                />
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+    </div>
+  );
+}
+
+function Retry({ text, onRetry }: { text: string; onRetry: () => void }) {
+  return (
+    <div class="retry">
+      <p class="form-error">{text}</p>
+      <button type="button" class="btn secondary" onClick={onRetry}>
+        Réessayer
+      </button>
+    </div>
+  );
+}
+
+export function Pronos() {
+  const { session } = useSelectedSession();
+  return <Layout>{session && <PronosBody key={session.id} session={session} />}</Layout>;
+}
