@@ -1,18 +1,18 @@
 import { useEffect, useState } from "preact/hooks";
 import { ApiError, api } from "../../lib/api";
 import { formatKickoff } from "../../lib/format";
-import { LEAGUE_NAMES } from "../../lib/leagues";
+import { LEAGUE_NAMES, matchdaysOf } from "../../lib/leagues";
 import { navigate } from "../../lib/router";
 import type { AdminSessionResponse, CompetitionMatches } from "../../lib/types";
 import { AdminLayout } from "./AdminLayout";
 
-const validDay = (n: number) => Number.isInteger(n) && n >= 1 && n <= 38;
+const validDay = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= max;
 
 export function NewSession() {
   const [name, setName] = useState("");
   const [code, setCode] = useState("FL1");
   const [start, setStart] = useState("1");
-  const [end, setEnd] = useState("38");
+  const [end, setEnd] = useState(() => String(matchdaysOf("FL1")));
   const [stake, setStake] = useState("");
   const [x2, setX2] = useState(3);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +21,8 @@ export function NewSession() {
 
   const s = Number(start);
   const e = Number(end);
-  const valid = validDay(s) && validDay(e) && s <= e;
+  const max = matchdaysOf(code);
+  const valid = validDay(s, max) && validDay(e, max) && s <= e;
 
   useEffect(() => {
     setDates(null);
@@ -74,7 +75,14 @@ export function NewSession() {
         </label>
         <label>
           Compétition
-          <select value={code} onChange={(ev) => setCode((ev.target as HTMLSelectElement).value)}>
+          <select
+            value={code}
+            onChange={(ev) => {
+              const c = (ev.target as HTMLSelectElement).value;
+              setCode(c);
+              setEnd(String(matchdaysOf(c))); // fin par défaut : dernière journée du championnat
+            }}
+          >
             {Object.entries(LEAGUE_NAMES).map(([c, l]) => (
               <option key={c} value={c}>
                 {l.name}
@@ -85,11 +93,11 @@ export function NewSession() {
         <div class="admin-row">
           <label>
             Journée de début
-            <input type="number" min={1} max={38} value={start} onInput={(ev) => setStart((ev.target as HTMLInputElement).value)} />
+            <input type="number" min={1} max={max} value={start} onInput={(ev) => setStart((ev.target as HTMLInputElement).value)} />
           </label>
           <label>
             Journée de fin
-            <input type="number" min={1} max={38} value={end} onInput={(ev) => setEnd((ev.target as HTMLInputElement).value)} />
+            <input type="number" min={1} max={max} value={end} onInput={(ev) => setEnd((ev.target as HTMLInputElement).value)} />
           </label>
         </div>
         {valid && (

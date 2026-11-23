@@ -7,13 +7,12 @@ import { PullToRefresh } from "../components/PullToRefresh";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useAsync } from "../lib/hooks";
-import { type ZoneKey, zoneOf, zonesFor } from "../lib/leagues";
+import { type ZoneKey, matchdaysOf, zoneOf, zonesFor } from "../lib/leagues";
 import { navigate, useRoute } from "../lib/router";
 import { useSelectedSession } from "../lib/session";
 import type { CompetitionMatches, Standings } from "../lib/types";
 
 type Tab = "matchdays" | "standings";
-const MAX_MATCHDAY = 38;
 
 const ZONE_LABELS: Record<ZoneKey, string> = { cl: "C1", europe: "Europe", relegation: "Relégation" };
 
@@ -56,7 +55,7 @@ function Matchdays({ code, favTeamId, asked }: { code: string; favTeamId: number
             ‹
           </button>
           <span class="md-title">Journée {md}</span>
-          <button type="button" class="md-nav" aria-label="Journée suivante" disabled={md >= MAX_MATCHDAY} onClick={() => go(md + 1)}>
+          <button type="button" class="md-nav" aria-label="Journée suivante" disabled={md >= matchdaysOf(code)} onClick={() => go(md + 1)}>
             ›
           </button>
         </div>
@@ -163,7 +162,7 @@ export function Competition() {
   const tab: Tab = query.get("tab") === "standings" ? "standings" : "matchdays";
   const raw = query.get("matchday");
   const n = raw === null ? NaN : Number(raw);
-  const asked = Number.isInteger(n) && n >= 1 && n <= MAX_MATCHDAY ? n : null;
+  const asked = Number.isInteger(n) && n >= 1 && n <= matchdaysOf(session?.competitionCode) ? n : null;
   const code = session?.competitionCode ?? null;
   const favTeamId = me?.favorites.find((f) => f.competitionCode === code)?.teamId ?? null;
 
@@ -188,7 +187,7 @@ export function Competition() {
             {tabBtn("standings", "Classement")}
           </div>
           {tab === "matchdays" ? (
-            <Matchdays key={code}code={code} favTeamId={favTeamId} asked={asked} />
+            <Matchdays key={code} code={code} favTeamId={favTeamId} asked={asked} />
           ) : (
             <StandingsTable key={code} code={code} favTeamId={favTeamId} />
           )}

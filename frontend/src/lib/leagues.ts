@@ -36,3 +36,21 @@ export function leagueName(code: string): string {
 export function leagueShort(code: string): string {
   return LEAGUE_NAMES[code]?.short ?? code;
 }
+
+/** Nombre de journées d'une saison, par championnat. */
+export const MATCHDAYS: Record<string, number> = {
+  FL1: 34,
+  PL: 38,
+  PD: 38,
+  SA: 38,
+  BL1: 34,
+  DED: 34,
+  PPL: 34,
+  ELC: 46,
+  BSA: 38,
+};
+
+/** Nombre de journées d'un championnat (38 par défaut). */
+export function matchdaysOf(code: string | null | undefined): number {
+  return (code ? MATCHDAYS[code] : undefined) ?? 38;
+}

@@ -107,6 +107,21 @@ it("création de session envoie le bon corps", async () => {
   });
 });
 
+it("création de session : la journée de fin suit le nombre de journées du championnat", async () => {
+  open("#/admin/sessions/new");
+  const end = (await screen.findByLabelText("Journée de fin")) as HTMLInputElement;
+  expect(end.value).toBe("34"); // Ligue 1
+  expect(end.max).toBe("34");
+  fireEvent.change(screen.getByLabelText("Compétition"), { target: { value: "ELC" } });
+  await waitFor(() => expect(end.value).toBe("46"));
+  expect(end.max).toBe("46");
+  expect((screen.getByLabelText("Journée de début") as HTMLInputElement).max).toBe("46");
+  fireEvent.change(screen.getByLabelText("Compétition"), { target: { value: "FL1" } });
+  fireEvent.input(screen.getByLabelText("Nom"), { target: { value: "X" } });
+  fireEvent.input(end, { target: { value: "38" } });
+  await waitFor(() => expect((screen.getByRole("button", { name: "Créer la session" }) as HTMLButtonElement).disabled).toBe(true));
+});
+
 function members(extra: any[] = []) {
   handlers["GET /admin/sessions/5/members"] = () =>
     json(200, [

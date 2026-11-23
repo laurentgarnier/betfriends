@@ -104,6 +104,19 @@ it("journées : club suivi mis en avant, toucher un club ouvre sa fiche, ‹ ›
   await waitFor(() => expect(urls()).toContain("/competitions/FL1/matches?matchday=14"));
 });
 
+it("journées : › désactivé à la dernière journée du championnat (34 en Ligue 1)", async () => {
+  handlers["/competitions/FL1/matches?matchday=34"] = () => json(200, { matchday: 34, matches: [] });
+  open("#/competition?tab=matchdays&matchday=34");
+  await screen.findByText("Journée 34");
+  expect((screen.getByLabelText("Journée suivante") as HTMLButtonElement).disabled).toBe(true);
+});
+
+it("journées : une journée au-delà du championnat est ignorée", async () => {
+  open("#/competition?tab=matchdays&matchday=35");
+  await screen.findByText("Journée 13");
+  expect(urls()).not.toContain("/competitions/FL1/matches?matchday=35");
+});
+
 it("classement : 18 lignes, colonnes # Club Pts J Diff Forme", async () => {
   open("#/competition?tab=standings");
   await screen.findByText("Club18");
