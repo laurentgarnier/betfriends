@@ -73,6 +73,7 @@ export async function syncOdds(env: Env, code: string, now: Date, f: Fetch = (in
     const sportKey = LEAGUES[code]?.oddsSportKey;
     try {
       if (!sportKey) throw new Error(`pas de clé de sport The Odds API pour ${code}`);
+      if (!env.ODDS_API_KEY) throw new Error("clé absente: ODDS_API_KEY");
       updated = await applyEvents(db, job, code, comp.season, await fetchEvents(env.ODDS_API_KEY, sportKey, f), now);
     } catch (e) {
       await logSync(db, job, false, errorDetail(e));
@@ -110,8 +111,8 @@ async function applyEvents(db: D1Database, job: string, code: string, season: nu
 
   const t = now.toISOString();
   const stmts: D1PreparedStatement[] = [];
+  const oddsIdx: number[] = [];
   const named = new Set<number>();
-  let updated = 0;
 
   for (const ev of events) {
     if (typeof ev?.home_team !== "string" || typeof ev?.away_team !== "string") continue;
@@ -150,14 +151,15 @@ async function applyEvents(db: D1Database, job: string, code: string, season: nu
       db
         .prepare(
           `UPDATE matches SET odds_home = ?, odds_draw = ?, odds_away = ?, odds_source = 'api', odds_updated_at = ?
-            WHERE id = ? AND admin_locked = 0`,
+            WHERE id = ? AND admin_locked = 0 AND julianday(kickoff_utc) > julianday(?)`,
         )
-        .bind(avg.home, avg.draw, avg.away, t, m.id),
+        .bind(avg.home, avg.draw, avg.away, t, m.id, t),
     );
-    updated++;
+    oddsIdx.push(stmts.length - 1);
   }
-  if (stmts.length > 0) await db.batch(stmts);
-  return updated;
+  if (stmts.length === 0) return 0;
+  const results = await db.batch(stmts);
+  return oddsIdx.filter((i) => (results[i].meta?.changes ?? 0) > 0).length;
 }
 
 type FormRow = { team_id: number; pts: number };
@@ -220,10 +222,10 @@ async function applyFallback(db: D1Database, code: string, season: number, stand
     return db
       .prepare(
         `UPDATE matches SET odds_home = ?, odds_draw = ?, odds_away = ?, odds_source = 'maison', odds_updated_at = ?
-          WHERE id = ? AND admin_locked = 0 AND odds_home IS NULL`,
+          WHERE id = ? AND admin_locked = 0 AND odds_home IS NULL AND julianday(kickoff_utc) > julianday(?)`,
       )
-      .bind(o.home, o.draw, o.away, t, m.id);
+      .bind(o.home, o.draw, o.away, t, m.id, t);
   });
-  await db.batch(stmts);
-  return rows.length;
+  const results = await db.batch(stmts);
+  return results.filter((r) => (r.meta?.changes ?? 0) > 0).length;
 }

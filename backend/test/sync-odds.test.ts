@@ -174,4 +174,49 @@ describe("cotes", () => {
     expect(errs[0].detail).toContain("401");
     expect(errs[1].detail).toContain("boom réseau");
   });
+
+  /** env dont DB.batch exécute d'abord `before` (simule une écriture concurrente entre lecture et écriture). */
+  const racing = (before: () => Promise<unknown>) =>
+    ({
+      ...env,
+      DB: new Proxy(env.DB, {
+        get(t, p) {
+          if (p === "batch") return async (s: D1PreparedStatement[]) => (await before(), t.batch(s));
+          const v = (t as any)[p];
+          return typeof v === "function" ? v.bind(t) : v;
+        },
+      }),
+    }) as typeof env;
+
+  it("match qui commence entre la lecture et l'écriture : API et maison n'écrasent pas", async () => {
+    const now = new Date();
+    const ko = plus(now, 30);
+    const a = await seed(season, PSG, OM, ko);
+    const b = await seed(season, OL, ASM, plus(now, 20));
+    const start = () => env.DB.prepare("UPDATE matches SET kickoff_utc = ? WHERE id IN (?, ?)").bind(plus(now, -1), a, b).run();
+    const r = await syncOdds(racing(start), "FL1", now, fakeFetch({ commence: ko }));
+    expect(r).toEqual({ updated: 0, fallback: 0 });
+    expect((await oddsOf(a))!.odds_home).toBeNull();
+    expect((await oddsOf(b))!.odds_home).toBeNull();
+  });
+
+  it("coup d'envoi exactement égal à maintenant : cote non écrite ; format avec millisecondes géré", async () => {
+    const now = new Date("2026-12-01T12:00:00.000Z");
+    const a = await seed(season, PSG, OM, "2026-12-01T12:00:00Z");
+    const b = await seed(season, OL, ASM, "2026-12-01T12:00:00.000Z");
+    const fake = fakeFetch({ mutate: (e) => { e[0].commence_time = "2026-12-01T12:00:00Z"; } });
+    expect(await syncOdds(env, "FL1", now, fake)).toEqual({ updated: 0, fallback: 0 });
+    expect((await oddsOf(a))!.odds_home).toBeNull();
+    expect((await oddsOf(b))!.odds_home).toBeNull();
+  });
+
+  it("ODDS_API_KEY absente : aucun appel, journalisé, fallback exécuté", async () => {
+    const now = new Date();
+    const id = await seed(season, OL, ASM, plus(now, 10));
+    const fake = fakeFetch();
+    expect(await syncOdds({ ...env, ODDS_API_KEY: "" } as typeof env, "FL1", now, fake)).toEqual({ updated: 0, fallback: 1 });
+    expect(fake.calls).toHaveLength(0);
+    expect((await logs()).some((l) => l.ok === 0 && l.detail?.includes("clé absente"))).toBe(true);
+    expect((await oddsOf(id))!.odds_source).toBe("maison");
+  });
 });
