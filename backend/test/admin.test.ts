@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { api, createAdmin, loginAs, nowPlus } from "./helpers";
+import { api, createAdmin, loginAs, nowPlus, seedMatch } from "./helpers";
 
 const post = (path: string, body: unknown, token?: string) =>
   api(path, { method: "POST", body: JSON.stringify(body) }, token);
@@ -10,16 +10,6 @@ const patch = (path: string, body: unknown, token?: string) =>
 const json = async (r: Response): Promise<any> => r.json();
 
 const SESSION = { name: "Les potes", competition_code: "FL1", start_matchday: 1, end_matchday: 10, stake: "Un resto" };
-
-async function seedMatch(season: number, matchday: number, kickoff: string, status = "SCHEDULED") {
-  await env.DB.prepare("INSERT OR IGNORE INTO teams (id, name) VALUES (1, 'A'), (2, 'B')").run();
-  await env.DB.prepare(
-    `INSERT INTO matches (id, competition_code, season, matchday, kickoff_utc, home_team_id, away_team_id, status, updated_at)
-     VALUES (?, 'FL1', ?, ?, ?, 1, 2, ?, ?)`,
-  )
-    .bind(matchday * 100 + Math.floor(Math.random() * 99), season, matchday, kickoff, status, kickoff)
-    .run();
-}
 
 describe("admin", () => {
   let admin: string;
@@ -133,7 +123,7 @@ describe("admin", () => {
     const ok = await patch(`/admin/sessions/${s.id}`, { stake: "Une bière", x2_per_player: 2 }, admin);
     expect(ok.status).toBe(200);
     expect((await json(ok)).session.stake).toBe("Une bière");
-    await seedMatch(s.season, 3, nowPlus(-60), "LIVE");
+    await seedMatch({ competition: "FL1", season: s.season, matchday: 3, kickoffUtc: nowPlus(-60), home: 1, away: 2, status: "LIVE" });
     const ko = await patch(`/admin/sessions/${s.id}`, { stake: "Autre" }, admin);
     expect(ko.status).toBe(409);
     expect((await json(ko)).error.code).toBe("session_started");

@@ -6,6 +6,7 @@ import { ApiError, errorBody } from "./lib/http";
 import { authRoutes, bootstrapRoutes } from "./routes/auth";
 import { adminRoutes } from "./routes/admin";
 import { meRoutes } from "./routes/me";
+import { predictionRoutes } from "./routes/predictions";
 import { joinRoutes, sessionRoutes } from "./routes/sessions";
 
 export const app = new Hono<{ Bindings: Env; Variables: { user: AuthUser } }>();
@@ -37,6 +38,7 @@ app.route("/admin", adminRoutes);
 app.route("/join", joinRoutes);
 app.route("/sessions", sessionRoutes);
 app.route("/me", meRoutes);
+app.route("/predictions", predictionRoutes);
 
 export default {
   fetch: app.fetch,
