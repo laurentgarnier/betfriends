@@ -5,6 +5,7 @@ import type { AuthUser, Env } from "./env";
 import { ApiError, errorBody } from "./lib/http";
 import { authRoutes, bootstrapRoutes } from "./routes/auth";
 import { adminRoutes } from "./routes/admin";
+import { competitionRoutes, teamRoutes } from "./routes/competitions";
 import { liveRoutes } from "./routes/live";
 import { meRoutes } from "./routes/me";
 import { predictionRoutes } from "./routes/predictions";
@@ -41,6 +42,8 @@ app.route("/sessions", sessionRoutes);
 app.route("/me", meRoutes);
 app.route("/predictions", predictionRoutes);
 app.route("/live", liveRoutes);
+app.route("/competitions", competitionRoutes);
+app.route("/teams", teamRoutes);
 
 export default {
   fetch: app.fetch,
