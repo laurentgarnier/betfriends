@@ -7,7 +7,7 @@ import type { Me } from "../src/lib/types";
 const ME: Me = {
   id: 1,
   phone: "+33612345678",
-  pseudo: null,
+  pseudo: "Zizou",
   role: "player",
   mustChangePassword: false,
   sessions: [],
@@ -163,6 +163,20 @@ it("Join affiche l'enjeu en texte brut et mémorise le code", async () => {
   expect(sessionStorage.getItem("bf.join")).toBe("abc");
   fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
   await waitFor(() => expect(location.hash).toBe("#/login"));
+});
+
+it("rechargement entre mot de passe et pseudo : /welcome s'ouvre sur l'étape pseudo", async () => {
+  setToken("t");
+  const me: Me = { ...ME, pseudo: null, mustChangePassword: false };
+  handlers["GET /me"] = () => json(200, me);
+  handlers["PATCH /me"] = () => json(200, { ...me, pseudo: "Zizou" });
+  open("#/pronos");
+  await screen.findByLabelText("Pseudo");
+  expect(location.hash).toBe("#/welcome");
+  type("Pseudo", "Zizou");
+  handlers["GET /me"] = () => json(200, { ...me, pseudo: "Zizou" });
+  fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+  await waitFor(() => expect(location.hash).toBe("#/pronos"));
 });
 
 it("Join code inconnu", async () => {

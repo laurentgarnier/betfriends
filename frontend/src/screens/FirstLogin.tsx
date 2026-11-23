@@ -9,7 +9,7 @@ type Step = "password" | "pseudo" | "club";
 
 export function FirstLogin() {
   const { me, refresh } = useAuth();
-  const [step, setStep] = useState<Step>("password");
+  const [step, setStep] = useState<Step>(me?.mustChangePassword === false ? "pseudo" : "password");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [pseudo, setPseudo] = useState("");

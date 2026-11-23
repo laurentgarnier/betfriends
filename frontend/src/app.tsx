@@ -25,7 +25,7 @@ function Routes() {
   let redirect: string | null = null;
   if (!loading) {
     if (!me) redirect = isPublic ? null : "/login";
-    else if (me.mustChangePassword) redirect = path === "/welcome" ? null : "/welcome";
+    else if (me.mustChangePassword || !me.pseudo) redirect = path === "/welcome" ? null : "/welcome";
     else if (path === "/login" || path === "/welcome" || !known) redirect = "/pronos";
   }
 
