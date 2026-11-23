@@ -77,6 +77,8 @@ describe("direct SportAPI", () => {
     await seed(season, OL, ASM, minus(now, -30)); // dans 30 min
     await seed(season, ASM, PSG, minus(now, 60), { status: "FINISHED" });
     await seed(season, OM, OL, minus(now, 60), { locked: true });
+    await seed(season, OL, PSG, minus(now, 400), { status: "LIVE" }); // LIVE mais commencé il y a plus de 6 h
+    await seed(season, OM, ASM, minus(now, 200)); // SCHEDULED au-delà de 2 h 30 : hors fenêtre
     const fake = fakeFetch();
     expect(await syncLive(env, now, fake)).toEqual({ called: false, updated: 0 });
     expect(fake.calls).toHaveLength(0);
@@ -141,6 +143,31 @@ describe("direct SportAPI", () => {
     const pts = await pointsOf(id);
     expect(pts).toHaveLength(1);
     expect(pts[0]).toMatchObject({ outcome_ok: 1, exact_ok: 0, provisional: 0 });
+  });
+
+  it("match encore LIVE après 2 h 30 : le FT arrive à now − 3 h → FINISHED, points définitifs", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 180);
+    const s = await createSession(admin, 1, 10, "Autre");
+    const alice = await addMember(admin, s.id, "0611111111", "alice");
+    const id = await seed(season, PSG, OM, kickoff, { status: "LIVE" });
+    await env.DB.prepare("UPDATE matches SET home_score = 2, away_score = 1, live_minute = '120' WHERE id = ?").bind(id).run();
+    await pred(alice.id, id, 2, 1);
+    const fake = fakeFetch({ kickoff, mutate: (ds) => Object.assign(ds[0], { status: "AET", minute: null, home_score: 2, away_score: 1 }) });
+    expect(await syncLive(env, now, fake)).toEqual({ called: true, updated: 1 });
+    expect(await matchRow(id)).toMatchObject({ status: "FINISHED", live_minute: null, home_score: 2, away_score: 1 });
+    const pts = await pointsOf(id);
+    expect(pts).toHaveLength(1);
+    expect(pts[0]).toMatchObject({ exact_ok: 1, provisional: 0 });
+  });
+
+  it("minute vide pendant LIVE → NULL", async () => {
+    const now = new Date();
+    const kickoff = minus(now, 63);
+    const id = await seed(season, PSG, OM, kickoff);
+    const fake = fakeFetch({ kickoff, mutate: (ds) => { ds[0].minute = ""; } });
+    expect((await syncLive(env, now, fake)).updated).toBe(1);
+    expect(await matchRow(id)).toMatchObject({ status: "LIVE", live_minute: null, home_score: 2, away_score: 1 });
   });
 
   it("club inconnu → match inchangé + sync_log.ok = 0", async () => {
@@ -251,6 +278,14 @@ describe("admin : correspondance des clubs", () => {
     });
     expect(body.teams.find((t: { id: number }) => t.id === 516)).toEqual({ id: 516, name: "Olympique de Marseille", sportapiName: null, oddsName: null });
     expect([...body.unmatched].sort()).toEqual(["club inconnu: Foo", "match non trouvé: A - B"]);
+  });
+
+  it("mapping : un échec répété (60 lignes) ne masque pas un autre nom non rattaché", async () => {
+    await env.DB.prepare("INSERT INTO sync_log (job, started_at, ok, detail) VALUES ('live', '2026-11-22T19:00:00Z', 0, 'match non trouvé: C - D')").run();
+    const stmt = env.DB.prepare("INSERT INTO sync_log (job, started_at, ok, detail) VALUES ('live', '2026-11-22T20:00:00Z', 0, 'match non trouvé: A - B')");
+    await env.DB.batch(Array.from({ length: 60 }, () => stmt));
+    const body = await json(await send("GET", "/admin/teams/mapping", undefined, admin));
+    expect(body.unmatched).toEqual(["match non trouvé: A - B", "match non trouvé: C - D"]);
   });
 
   it("PATCH /admin/teams/:id → noms corrigés (vide → null), 404 si inconnu", async () => {

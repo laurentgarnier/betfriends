@@ -300,12 +300,12 @@ adminRoutes.get("/teams/mapping", async (c) => {
   const teams = await db.prepare("SELECT id, name, sportapi_name, odds_name FROM teams ORDER BY name").all<TeamMappingRow>();
   const failures = await db
     .prepare(
-      `SELECT detail FROM sync_log
+      `SELECT detail, MAX(id) AS last FROM sync_log
         WHERE ok = 0 AND (detail LIKE 'match non trouvé%' OR detail LIKE 'club inconnu%')
-        ORDER BY id DESC LIMIT 50`,
+        GROUP BY detail ORDER BY last DESC LIMIT 50`,
     )
     .all<{ detail: string }>();
-  return c.json({ teams: teams.results.map(teamMappingJson), unmatched: [...new Set(failures.results.map((r) => r.detail))] });
+  return c.json({ teams: teams.results.map(teamMappingJson), unmatched: failures.results.map((r) => r.detail) });
 });
 
 function parseMappingName(v: unknown, field: string): string | null {

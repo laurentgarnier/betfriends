@@ -9,6 +9,7 @@ const BASE_URL = "https://sportapi.ai/api";
 const JOB = "live";
 const WINDOW_BEFORE_MS = 150 * 60000; // coup d'envoi jusqu'à 2 h 30 avant maintenant
 const WINDOW_AFTER_MS = 5 * 60000; // … ou dans les 5 prochaines minutes
+const LIVE_MAX_MS = 6 * 3600000; // un match LIVE/SUSPENDED reste suivi jusqu'à 6 h après le coup d'envoi
 const KICKOFF_TOLERANCE_MS = 12 * 3600000;
 
 // Forme d'une fixture SportAPI (seuls les champs utilisés)
@@ -64,6 +65,7 @@ export async function syncLive(env: Env, now: Date, f?: Fetch): Promise<{ called
   const db = env.DB;
   const from = now.getTime() - WINDOW_BEFORE_MS;
   const to = now.getTime() + WINDOW_AFTER_MS;
+  const liveFrom = now.getTime() - LIVE_MAX_MS;
   // préfiltre large sur la chaîne (index), filtre exact en JS (formats ISO avec ou sans millisecondes)
   const rows = (
     await db
@@ -73,12 +75,13 @@ export async function syncLive(env: Env, now: Date, f?: Fetch): Promise<{ called
           WHERE kickoff_utc >= ? AND kickoff_utc <= ? AND admin_locked = 0
             AND status NOT IN ('FINISHED', 'CANCELLED', 'AWARDED', 'POSTPONED')`,
       )
-      .bind(new Date(from - 60000).toISOString(), new Date(to + 60000).toISOString())
+      .bind(new Date(liveFrom - 60000).toISOString(), new Date(to + 60000).toISOString())
       .all<WindowMatch>()
   ).results;
+  // fenêtre normale, ou match encore en cours/suspendu au-delà (prolongations, retard, cron manqué) jusqu'à 6 h
   const window = rows.filter((m) => {
     const t = Date.parse(m.kickoff_utc);
-    return t >= from && t <= to;
+    return (t >= from && t <= to) || ((m.status === "LIVE" || m.status === "SUSPENDED") && t > liveFrom && t <= to);
   });
   if (window.length === 0) return { called: false, updated: 0 };
 
@@ -171,7 +174,8 @@ async function applyFixtures(db: D1Database, window: WindowMatch[], fixtures: Sa
       await logSync(db, JOB, false, `${errorDetail(e)} (${label})`);
       continue;
     }
-    const minute = status === "LIVE" && fx.minute != null ? String(fx.minute) : null;
+    const rawMinute = fx.minute == null ? "" : String(fx.minute).trim();
+    const minute = status === "LIVE" && rawMinute !== "" ? rawMinute : null;
     const home = fx.home_score ?? null;
     const away = fx.away_score ?? null;
     const scoreOrStatusChanged = status !== m.status || home !== m.home_score || away !== m.away_score;
