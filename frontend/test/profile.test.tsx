@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../src/app";
 import { setToken } from "../src/lib/api";
@@ -99,17 +99,20 @@ it("ne plus suivre de club envoie { team_id: null }", async () => {
   await waitFor(() => expect(calls.find((c) => c.key === "PUT /me/favorites/FL1")?.body).toEqual({ team_id: null }));
 });
 
-it("pas d'entrée admin pour un joueur", async () => {
+it("pas d'onglet Admin pour un joueur", async () => {
   open(baseMe());
   await screen.findByText("Les potes", { selector: ".row-title" }); // l'en-tête affiche aussi le nom
-  expect(screen.queryByText("Espace admin")).toBeNull();
+  expect(screen.queryByRole("link", { name: /Admin/ })).toBeNull();
 });
 
-it("entrée admin avec pastille pour l'admin", async () => {
+it("onglet Admin en fin de barre, avec pastille, pour l'admin", async () => {
   handlers["GET /admin/reset-requests"] = () => json(200, { requests: [{ id: 1 }, { id: 2 }] });
   open(baseMe({ role: "admin" }));
-  await screen.findByText("Espace admin");
-  await screen.findByLabelText("2 demandes");
+  const nav = await screen.findByRole("navigation", { name: "Navigation principale" });
+  const links = within(nav).getAllByRole("link");
+  expect(links[links.length - 1].getAttribute("href")).toBe("#/admin");
+  await within(nav).findByLabelText("2 demandes");
+  expect(screen.queryByText("Espace admin")).toBeNull();
 });
 
 it("se déconnecter ramène à la connexion", async () => {

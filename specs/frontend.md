@@ -19,7 +19,7 @@
 
 ## 2. Navigation
 
-✅ Barre d'onglets en bas d'écran (5 onglets) + en-tête **à plat** (sans bande de couleur) avec le **sélecteur de session** (▾ masqué si une seule session) et l'accès au profil par un avatar rond aux initiales du pseudo (deux premières lettres, en majuscules).
+✅ Barre d'onglets fixée en bas d'écran, toujours visible (5 onglets, + un 6ᵉ « Admin » en dernier pour l'admin) + en-tête **à plat** (sans bande de couleur) avec le **sélecteur de session** (▾ masqué si une seule session) et l'accès au profil par un avatar rond aux initiales du pseudo (deux premières lettres, en majuscules).
 
 ```
 ┌───────────────────────────────┐
@@ -34,7 +34,7 @@
 │  ⚽  │  🏆  │  📊  │  📅  │ ⭐ │
 └──────┴──────┴──────┴──────┴───┘
 ```
-- ✅ L'administration est accessible depuis le menu profil (même barre d'onglets pour tous).
+- ✅ L'administration est accessible par l'onglet **Admin** (⚙️, en dernier, visible par l'admin seulement, pastille rouge = demandes de mot de passe en attente). La barre d'onglets reste affichée sur les écrans admin (onglet Admin actif) pour revenir d'un geste aux pronos.
 
 ## 3. Parcours parieur
 
@@ -51,7 +51,7 @@
 2. Ajoute des parieurs par n° de téléphone (nouveau compte ou compte existant) ; le mot de passe provisoire est affiché une seule fois.
 3. Bouton « Copier le message d'invitation » : texte prêt à coller dans un SMS/WhatsApp, par ex. :
    « Rejoins "Les potes" sur BetFriends : <lien>. Connecte-toi avec ton numéro et le mot de passe : K7PX3MQA. Enjeu : le dernier paie l'apéro 🍻 »
-4. Voit les demandes de réinitialisation (badge sur le menu Admin) et réinitialise en un clic (même bouton de copie du message).
+4. Voit les demandes de réinitialisation (pastille sur l'onglet Admin) et réinitialise en un clic (même bouton de copie du message).
 5. Corrige un score / une cote, vérifie la correspondance des clubs, consulte le journal des synchros.
 6. Le détail des écrans est en §5.7.
 
@@ -172,7 +172,6 @@ Deux sous-onglets : **Journées** et **Classement**.
 - **Mon compte** : pseudo, mot de passe (modifiables).
 - **Mes clubs suivis** : un par compétition.
 - **Mes sessions** : nom, compétition, période, mon rang ; toucher → sélectionne la session.
-- **Administration** (visible par l'admin seulement) : « Espace admin » avec pastille rouge = nombre de demandes de mot de passe + alertes en attente.
 - Bouton « Se déconnecter ».
 
 ### 5.7 Admin

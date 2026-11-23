@@ -14,7 +14,7 @@ export function AdminHome() {
   const unmatched = mapping.data?.unmatched.length ?? 0;
 
   return (
-    <AdminLayout title="Administration" back="/profile">
+    <AdminLayout title="Administration">
       {nReq > 0 && (
         <a class="admin-alert" href="#/admin/resets">
           {nReq} {nReq === 1 ? "demande" : "demandes"} de nouveau mot de passe

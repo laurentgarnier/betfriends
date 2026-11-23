@@ -79,6 +79,13 @@ it("l'accueil affiche la pastille de demandes et les sessions", async () => {
   expect(screen.getByText("À venir")).toBeTruthy();
 });
 
+it("la barre d'onglets reste visible en admin, onglet Admin actif, et ramène aux pronos", async () => {
+  open("#/admin/users");
+  const nav = await screen.findByRole("navigation", { name: "Navigation principale" });
+  expect(within(nav).getByRole("link", { name: /Admin/ }).getAttribute("aria-current")).toBe("page");
+  expect(within(nav).getByRole("link", { name: /Pronos/ }).getAttribute("href")).toBe("#/pronos");
+});
+
 it("la pastille des clubs reprend le nombre de non-appariés", async () => {
   handlers["GET /admin/teams/mapping"] = () => json(200, { teams: [], unmatched: ["A", "B"] });
   open("#/admin");

@@ -10,7 +10,7 @@ import { useAsync } from "../lib/hooks";
 import { leagueName } from "../lib/leagues";
 import { navigate } from "../lib/router";
 import { useSelectedSession } from "../lib/session";
-import type { Me, MeSession, Ranking, ResetRequests, Standings } from "../lib/types";
+import type { Me, MeSession, Ranking, Standings } from "../lib/types";
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Une erreur est survenue");
 
@@ -166,21 +166,6 @@ function PasswordForm({ onChange }: { onChange: (m: Me) => void }) {
   );
 }
 
-function AdminEntry() {
-  const reqs = useAsync(() => api<ResetRequests>("GET", "/admin/reset-requests"), []);
-  const n = reqs.data?.requests.length ?? 0;
-  return (
-    <button type="button" class="row-btn" onClick={() => navigate("/admin")}>
-      <span class="row-title">Espace admin</span>
-      {n > 0 && (
-        <span class="badge" aria-label={`${n} demande${n > 1 ? "s" : ""}`}>
-          {n}
-        </span>
-      )}
-    </button>
-  );
-}
-
 export function Profile() {
   const { me, setMe, logout } = useAuth();
   const { session, sessions, select } = useSelectedSession();
@@ -215,12 +200,6 @@ export function Profile() {
                 <SessionRow key={s.id} s={s} meId={me.id} current={s.id === session?.id} onSelect={() => select(s.id)} />
               ))}
             </ul>
-          </section>
-        )}
-        {me.role === "admin" && (
-          <section class="card">
-            <h2>Administration</h2>
-            <AdminEntry />
           </section>
         )}
         <button
