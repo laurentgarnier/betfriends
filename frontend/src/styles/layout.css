@@ -204,3 +204,16 @@ button.session-pick {
   padding-top: 16px;
   border-top: 1px solid var(--border);
 }
+
+.offline-banner {
+  background: var(--danger);
+  color: #fff;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  text-align: center;
+}
+.ptr-indicator {
+  text-align: center;
+  padding: 8px;
+  font-size: 0.85rem;
+}

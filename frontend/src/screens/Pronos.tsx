@@ -1,15 +1,24 @@
+import { useEffect } from "preact/hooks";
 import { EmptyState } from "../components/EmptyState";
 import { Layout } from "../components/Layout";
 import { MatchRow } from "../components/MatchRow";
+import { PullToRefresh } from "../components/PullToRefresh";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { dayKey, formatDayHeader } from "../lib/format";
-import { useAsync } from "../lib/hooks";
+import { useAsync, useLive } from "../lib/hooks";
 import { navigate, useRoute } from "../lib/router";
 import { useSelectedSession } from "../lib/session";
 import type { MatchdayMatch, MatchdayView, MeSession, SessionInfo } from "../lib/types";
 
-const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+const OVER = new Set(["FINISHED", "CANCELLED", "AWARDED", "POSTPONED"]);
+const isLive = (m: MatchdayMatch) => {
+  if (m.status === "LIVE") return true;
+  const since = Date.now() - Date.parse(m.kickoffUtc);
+  return since >= 0 && since < 150 * 60_000 && !OVER.has(m.status);
+};
+
+const clamp =(n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 function PronosBody({ session }: { session: MeSession }) {
   const { me } = useAuth();
@@ -26,6 +35,13 @@ function PronosBody({ session }: { session: MeSession }) {
     () => (md === null ? Promise.resolve(null) : api<MatchdayView>("GET", `/sessions/${session.id}/matchdays/${md}`)),
     [session.id, md],
   );
+
+  const live = !!view.data && view.data.matches.some(isLive);
+  useLive(live, view.reload);
+  useEffect(() => {
+    window.addEventListener("bf:online", view.reload);
+    return () => window.removeEventListener("bf:online", view.reload);
+  }, [view.reload]);
 
   if (md === null) {
     if (info.error) return <Retry text={info.error.message} onRetry={info.reload} />;
@@ -61,6 +77,7 @@ function PronosBody({ session }: { session: MeSession }) {
   }
 
   return (
+    <PullToRefresh onRefresh={view.reload}>
     <div class="pronos">
       <div class="md-bar">
         <button
@@ -113,6 +130,7 @@ function PronosBody({ session }: { session: MeSession }) {
         ))
       )}
     </div>
+    </PullToRefresh>
   );
 }
 

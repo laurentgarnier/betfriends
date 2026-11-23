@@ -45,6 +45,18 @@ export function useOnline(): boolean {
   return online;
 }
 
+/** Appelle onTick toutes les 60 s tant que enabled et que la page est visible. */
+export function useLive(enabled: boolean, onTick: () => void): void {
+  const visible = useVisible();
+  const ref = useRef(onTick);
+  ref.current = onTick;
+  useEffect(() => {
+    if (!enabled || !visible) return;
+    const id = setInterval(() => ref.current(), 60_000);
+    return () => clearInterval(id);
+  }, [enabled, visible]);
+}
+
 export function useVisible(): boolean {
   const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
   useEffect(() => {
