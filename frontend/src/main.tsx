@@ -7,5 +7,6 @@ import "./styles/pronos.css";
 import "./styles/ranking.css";
 import "./styles/competition.css";
 import "./styles/admin.css";
+import "./styles/tools.css";
 
 render(<App />, document.getElementById("app")!);

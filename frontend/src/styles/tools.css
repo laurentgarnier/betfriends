@@ -1,0 +1,94 @@
+.admin-warn {
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--danger);
+  font-size: 0.9rem;
+}
+.admin select,
+.admin-team input {
+  font: inherit;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  width: 100%;
+  box-sizing: border-box;
+}
+.admin-match {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.admin-match.active {
+  border-color: var(--text);
+}
+.admin-team {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+.admin-sync {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.admin-summary {
+  margin: 0;
+  font-weight: 700;
+}
+.admin-log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.admin-log-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 12px;
+}
+.admin-log-row.fail {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.admin-log-detail {
+  flex-basis: 100%;
+  word-break: break-word;
+  font-size: 0.85rem;
+}
+.install {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+.install p {
+  margin: 0;
+}
+.install-actions {
+  display: flex;
+  gap: 8px;
+}
+.install-actions .btn {
+  flex: 1;
+}

@@ -14,6 +14,10 @@ import { Pronos } from "./screens/Pronos";
 import { Ranking } from "./screens/Ranking";
 import { ResetRequest } from "./screens/ResetRequest";
 import { Stats } from "./screens/Stats";
+import { Install } from "./screens/Install";
+import { MatchFix } from "./screens/admin/MatchFix";
+import { SyncLog } from "./screens/admin/SyncLog";
+import { TeamMapping } from "./screens/admin/TeamMapping";
 import { AdminHome } from "./screens/admin/AdminHome";
 import { NewSession } from "./screens/admin/NewSession";
 import { ResetRequests } from "./screens/admin/ResetRequests";
@@ -49,6 +53,9 @@ function Routes() {
     path === "/admin/sessions/new" ||
     path === "/admin/users" ||
     path === "/admin/resets" ||
+    path === "/admin/matches" ||
+    path === "/admin/teams" ||
+    path === "/admin/sync" ||
     (adminSession !== null && /^\d+$/.test(adminSession.id!));
   const known =
     path === "/welcome" || path === "/profile" || path in TITLES || stats !== null || club !== null || isPublic || adminRoute;
@@ -82,6 +89,9 @@ function Routes() {
   if (adminSession) return <SessionMembers id={Number(adminSession.id)} />;
   if (path === "/admin/users") return <Users />;
   if (path === "/admin/resets") return <ResetRequests />;
+  if (path === "/admin/matches") return <MatchFix />;
+  if (path === "/admin/teams") return <TeamMapping />;
+  if (path === "/admin/sync") return <SyncLog />;
   if (path === "/pronos") return <Pronos />;
   if (path === "/ranking") return <Ranking />;
   if (path === "/stats" || stats) return <Stats />;
@@ -91,11 +101,20 @@ function Routes() {
   return <Placeholder title={TITLES[path] ?? "Pronos"} />;
 }
 
+/** Invitation d'installation : uniquement pour un utilisateur connecté et prêt, hors écrans d'administration. */
+function InstallGate() {
+  const { me } = useAuth();
+  const { path } = useRoute();
+  if (!me || me.mustChangePassword || !me.pseudo || path.startsWith("/admin") || path === "/welcome") return null;
+  return <Install />;
+}
+
 export function App() {
   return (
     <AuthProvider>
       <SessionProvider>
         <Routes />
+        <InstallGate />
       </SessionProvider>
       <ToastHost />
     </AuthProvider>
