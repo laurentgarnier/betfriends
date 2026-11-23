@@ -124,7 +124,10 @@ it("FirstLogin enchaîne les 3 étapes", async () => {
   await screen.findByLabelText("Pseudo");
   type("Pseudo", "Zizou");
   fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Paris SG" }));
+  const chip = await screen.findByRole("button", { name: "Paris SG" });
+  // pas « club » : la classe du conteneur de la fiche club
+  expect(chip.className).toBe("club-chip");
+  fireEvent.click(chip);
   await waitFor(() => expect(location.hash).toBe("#/pronos"));
   expect(calls.filter((c) => c.key === "PATCH /me").map((c) => c.body)).toEqual([{ password: "motdepasse1" }, { pseudo: "Zizou" }]);
   expect(calls.find((c) => c.key === "PUT /me/favorites/FL1")!.body).toEqual({ team_id: 7 });

@@ -80,7 +80,7 @@ function ClubRow({ code, me, onChange }: { code: string; me: Me; onChange: (m: M
         {standings.loading && <p class="muted">Chargement…</p>}
         <div class="clubs">
           {teams.map((t) => (
-            <button key={t.id} type="button" class="club" disabled={busy} onClick={() => void choose(t.id)}>
+            <button key={t.id} type="button" class="club-chip" disabled={busy} onClick={() => void choose(t.id)}>
               {t.name}
             </button>
           ))}

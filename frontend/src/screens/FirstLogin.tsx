@@ -128,7 +128,7 @@ export function FirstLogin() {
               <button
                 key={t.id}
                 type="button"
-                class="club"
+                class="club-chip"
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {

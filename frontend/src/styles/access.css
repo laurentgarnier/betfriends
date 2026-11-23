@@ -83,7 +83,7 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.club {
+.club-chip {
   font: inherit;
   padding: 8px 12px;
   border: 1px solid var(--border);
