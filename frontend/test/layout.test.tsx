@@ -54,6 +54,7 @@ it("sélecteur masqué avec une seule session", async () => {
 });
 
 it("sélecteur visible avec deux sessions ; le choix est persisté", async () => {
+  localStorage.setItem("bf.session", "1");
   open([S1, S2, S3]);
   fireEvent.click(await screen.findByText("Ligue 1 · Les potes", { exact: false }));
   expect(screen.queryByText("PL · Ancienne")).toBeNull();
@@ -63,18 +64,43 @@ it("sélecteur visible avec deux sessions ; le choix est persisté", async () =>
   expect(screen.getByText("PL")).toBeTruthy(); // onglet « Ligue » = nom court
 });
 
-it("reprend la session persistée", async () => {
-  localStorage.setItem("bf.session", "2");
+it("sans choix persisté : la session la plus récente (id le plus grand)", async () => {
   open([S1, S2]);
   await screen.findByText("PL · Bureau", { selector: ".session-label" });
 });
 
-it("utilise le code d'invitation mémorisé", async () => {
-  sessionStorage.setItem("bf.join", "ABC");
-  handlers["GET /join/ABC"] = () => json(200, { name: "Bureau", competitionCode: "PL", stake: "" });
+it("reprend la session persistée", async () => {
+  localStorage.setItem("bf.session", "1");
   open([S1, S2]);
-  await screen.findByText("PL · Bureau", { selector: ".session-label" });
+  await screen.findByText("Ligue 1 · Les potes", { selector: ".session-label" });
+});
+
+it("utilise le code d'invitation mémorisé", async () => {
+  localStorage.setItem("bf.session", "2");
+  sessionStorage.setItem("bf.join", "ABC");
+  handlers["GET /join/ABC"] = () => json(200, { id: 1, name: "Les potes", competitionCode: "FL1", stake: "" });
+  open([S1, S2]);
+  await screen.findByText("Ligue 1 · Les potes", { selector: ".session-label" });
   expect(sessionStorage.getItem("bf.join")).toBeNull();
+});
+
+// même nom et même compétition qu'une session plus ancienne (saison suivante, par exemple)
+const S4: MeSession = { ...S1, id: 4, season: 2027 };
+
+it("invitation : la session est retrouvée par son id, pas par son nom", async () => {
+  localStorage.setItem("bf.session", "2");
+  sessionStorage.setItem("bf.join", "ABC");
+  handlers["GET /join/ABC"] = () => json(200, { id: 1, name: "Les potes", competitionCode: "FL1", stake: "" });
+  open([S1, S2, S4]);
+  await waitFor(() => expect(localStorage.getItem("bf.session")).toBe("1"));
+});
+
+it("invitation sans id (ancienne API) : la plus récente des sessions de même nom", async () => {
+  localStorage.setItem("bf.session", "2");
+  sessionStorage.setItem("bf.join", "ABC");
+  handlers["GET /join/ABC"] = () => json(200, { name: "Les potes", competitionCode: "FL1", stake: "" });
+  open([S1, S2, S4]);
+  await waitFor(() => expect(localStorage.getItem("bf.session")).toBe("4"));
 });
 
 it("sans session, affiche l'état vide", async () => {
@@ -95,7 +121,7 @@ const label = (t: string) => screen.findByText(t, { selector: ".session-label" }
 it("l'invitation l'emporte sur la session persistée et est persistée", async () => {
   localStorage.setItem("bf.session", "1");
   sessionStorage.setItem("bf.join", "ABC");
-  handlers["GET /join/ABC"] = () => json(200, { name: "Bureau", competitionCode: "PL", stake: "" });
+  handlers["GET /join/ABC"] = () => json(200, { id: 2, name: "Bureau", competitionCode: "PL", stake: "" });
   open([S1, S2]);
   await label("PL · Bureau");
   expect(localStorage.getItem("bf.session")).toBe("2");
@@ -111,21 +137,21 @@ it("invitation en échec : la session persistée reste, le code est retiré", as
   expect(localStorage.getItem("bf.session")).toBe("2");
 });
 
-it("invitation sans session correspondante : retombe sur la première", async () => {
+it("invitation sans session correspondante : retombe sur la plus récente", async () => {
   sessionStorage.setItem("bf.join", "ABC");
-  handlers["GET /join/ABC"] = () => json(200, { name: "Inconnue", competitionCode: "SA", stake: "" });
+  handlers["GET /join/ABC"] = () => json(200, { id: 9, name: "Inconnue", competitionCode: "SA", stake: "" });
   open([S1, S2]);
-  await label("Ligue 1 · Les potes");
+  await label("PL · Bureau");
   await waitFor(() => expect(sessionStorage.getItem("bf.join")).toBeNull());
 });
 
-it("session persistée quittée : première session active", async () => {
+it("session persistée quittée : la plus récente des sessions actives", async () => {
   localStorage.setItem("bf.session", "3");
   open([S1, S2, S3]);
-  await label("Ligue 1 · Les potes");
+  await label("PL · Bureau");
 });
 
-it("localStorage indisponible : l'app s'affiche avec la première session", async () => {
+it("localStorage indisponible : l'app s'affiche avec la session la plus récente", async () => {
   vi.spyOn(Storage.prototype, "getItem").mockImplementation((k: string) => {
     if (k === "bf.token") return "tok";
     throw new Error("denied");
@@ -134,16 +160,16 @@ it("localStorage indisponible : l'app s'affiche avec la première session", asyn
     throw new Error("denied");
   });
   open([S1, S2]);
-  await label("Ligue 1 · Les potes");
-  fireEvent.click(screen.getByText("Ligue 1 · Les potes", { exact: false }));
-  fireEvent.click(screen.getByRole("button", { name: "PL · Bureau" }));
   await label("PL · Bureau");
+  fireEvent.click(screen.getByText("PL · Bureau", { exact: false }));
+  fireEvent.click(screen.getByRole("button", { name: "Ligue 1 · Les potes" }));
+  await label("Ligue 1 · Les potes");
   vi.restoreAllMocks();
 });
 
 it("Continuer sur une invitation (connecté) sélectionne la session rejointe", async () => {
   localStorage.setItem("bf.session", "1");
-  handlers["GET /join/ABC"] = () => json(200, { name: "Bureau", competitionCode: "PL", stake: "x" });
+  handlers["GET /join/ABC"] = () => json(200, { id: 2, name: "Bureau", competitionCode: "PL", stake: "x" });
   open([S1, S2], "#/join/ABC");
   fireEvent.click(await screen.findByRole("button", { name: "Continuer" }));
   await waitFor(() => expect(location.hash).toBe("#/pronos"));

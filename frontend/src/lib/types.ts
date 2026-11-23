@@ -33,7 +33,8 @@ export type Me = {
 export type LoginResponse = { token: string; user: Me };
 
 // GET /join/:code
-export type JoinInfo = { name: string; competitionCode: string; stake: string };
+// id absent si l'API (ou sa réponse en cache) est antérieure à son ajout
+export type JoinInfo = { id?: number; name: string; competitionCode: string; stake: string };
 
 // GET /sessions/:id
 export type SessionInfo = {

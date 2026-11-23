@@ -44,6 +44,10 @@ function clearJoin(): void {
 
 const EMPTY: MeSession[] = [];
 
+function newest(list: MeSession[]): MeSession | undefined {
+  return list.reduce<MeSession | undefined>((best, s) => (best === undefined || s.id > best.id ? s : best), undefined);
+}
+
 export function SessionProvider({ children }: { children: ComponentChildren }) {
   const { me } = useAuth();
   const [chosen, setChosen] = useState<number | null>(readStored);
@@ -51,7 +55,8 @@ export function SessionProvider({ children }: { children: ComponentChildren }) {
   const sessions = useMemo(() => all?.filter((s) => !s.left) ?? EMPTY, [all]);
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
-  const session = sessions.find((s) => s.id === chosen) ?? sessions[0] ?? null;
+  // par défaut, la session la plus récente (id le plus grand) ; /me n'indique pas si une session est close
+  const session = sessions.find((s) => s.id === chosen) ?? newest(sessions) ?? null;
 
   const select = useCallback((id: number) => {
     setChosen(id);
@@ -63,7 +68,10 @@ export function SessionProvider({ children }: { children: ComponentChildren }) {
       clearJoin();
       try {
         const info = await api<JoinInfo>("GET", `/join/${encodeURIComponent(code)}`);
-        const match = sessionsRef.current.find((s) => s.name === info.name && s.competitionCode === info.competitionCode);
+        const match =
+          info.id !== undefined
+            ? sessionsRef.current.find((s) => s.id === info.id)
+            : newest(sessionsRef.current.filter((s) => s.name === info.name && s.competitionCode === info.competitionCode));
         if (!match) return false;
         select(match.id);
         return true;

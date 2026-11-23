@@ -85,6 +85,7 @@ const calls = (key: string) =>
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  localStorage.setItem("bf.session", "1"); // sinon la plus récente (S2) serait choisie
   setToken("tok");
   vi.stubEnv("VITE_API_URL", "https://api.test");
   handlers = {
