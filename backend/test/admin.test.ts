@@ -132,6 +132,50 @@ describe("admin", () => {
     expect((await json(await api(`/sessions/${s.id}`, {}, admin))).nextMatchday).toBe(6);
   });
 
+  it("listes admin : sessions, membres d'une session, utilisateurs", async () => {
+    const s1 = await newSession();
+    const s2 = await newSession(admin, { name: "Autre", start_matchday: 5, end_matchday: 6, x2_per_player: 1 });
+    await env.DB.prepare("UPDATE sessions SET closed_at = ? WHERE id = ?").bind(nowPlus(-5), s2.id).run();
+    await seedMatch({ competition: "FL1", season: s1.season, matchday: 1, kickoffUtc: nowPlus(-60), home: 1, away: 2, status: "LIVE" });
+    const a = await json(await post(`/admin/sessions/${s1.id}/members`, { phone: "0611111111" }, admin));
+    const b = await json(await post(`/admin/sessions/${s1.id}/members`, { phone: "0622222222" }, admin));
+    await post(`/admin/sessions/${s2.id}/members`, { phone: "0611111111" }, admin);
+    // b a changé son mot de passe ; a ne s'est jamais connecté ; b retiré de s1
+    await env.DB.prepare("UPDATE users SET must_change_password = 0, pseudo = 'bob' WHERE id = ?").bind(b.userId).run();
+    expect((await api(`/admin/sessions/${s1.id}/members/${b.userId}`, { method: "DELETE" }, admin)).status).toBe(204);
+
+    const sessions = await json(await api("/admin/sessions", {}, admin));
+    expect(sessions).toEqual([
+      {
+        id: s1.id, name: "Les potes", competitionCode: "FL1", season: s1.season, startMatchday: 1, endMatchday: 10, stake: "Un resto",
+        x2PerPlayer: 3, status: "running", memberCount: 1, inviteCode: s1.inviteCode,
+      },
+      {
+        id: s2.id, name: "Autre", competitionCode: "FL1", season: s2.season, startMatchday: 5, endMatchday: 6, stake: "Un resto",
+        x2PerPlayer: 1, status: "closed", memberCount: 1, inviteCode: s2.inviteCode,
+      },
+    ]);
+
+    const members = await json(await api(`/admin/sessions/${s1.id}/members`, {}, admin));
+    expect(members).toHaveLength(2);
+    expect(members[0]).toMatchObject({ userId: a.userId, phone: "+33611111111", pseudo: null, leftAt: null, neverLoggedIn: true });
+    expect(members[1]).toMatchObject({ userId: b.userId, phone: "+33622222222", pseudo: "bob", neverLoggedIn: false });
+    expect(members[1].leftAt).not.toBeNull();
+    expect(typeof members[0].joinedAt).toBe("string");
+    expect((await api("/admin/sessions/99999/members", {}, admin)).status).toBe(404);
+
+    const users = await json(await api("/admin/users", {}, admin));
+    expect(users.map((u: { phone: string }) => u.phone)).toEqual(["+33600000001", "+33611111111", "+33622222222"]);
+    expect(users[0]).toMatchObject({ role: "admin", active: true, mustChangePassword: false, sessionCount: 0 });
+    expect(users[1]).toEqual({ id: a.userId, phone: "+33611111111", pseudo: null, role: "player", active: true, mustChangePassword: true, sessionCount: 2 });
+    expect(users[2]).toMatchObject({ id: b.userId, pseudo: "bob", mustChangePassword: false, sessionCount: 0 });
+
+    const player = await loginAs("+33622222222", b.password);
+    for (const path of ["/admin/sessions", `/admin/sessions/${s1.id}/members`, "/admin/users"]) {
+      expect((await api(path, {}, player)).status).toBe(403);
+    }
+  });
+
   it("modification de session : enjeu figé une fois la session commencée", async () => {
     const s = await newSession();
     const ok = await patch(`/admin/sessions/${s.id}`, { stake: "Une bière", x2_per_player: 2 }, admin);

@@ -110,6 +110,25 @@ adminRoutes.patch("/users/:id", async (c) => {
   return c.json({ id, active: body.active });
 });
 
+adminRoutes.get("/users", async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT u.id, u.phone, u.pseudo, u.role, u.active, u.must_change_password,
+            (SELECT COUNT(*) FROM session_members sm WHERE sm.user_id = u.id AND sm.left_at IS NULL) AS session_count
+       FROM users u ORDER BY u.id`,
+  ).all<{ id: number; phone: string; pseudo: string | null; role: string; active: number; must_change_password: number; session_count: number }>();
+  return c.json(
+    rows.results.map((u) => ({
+      id: u.id,
+      phone: u.phone,
+      pseudo: u.pseudo,
+      role: u.role,
+      active: u.active === 1,
+      mustChangePassword: u.must_change_password === 1,
+      sessionCount: u.session_count,
+    })),
+  );
+});
+
 adminRoutes.get("/reset-requests", async (c) => {
   const rows = await c.env.DB.prepare(
     `SELECT r.id, r.user_id, u.phone, u.pseudo, r.requested_at FROM reset_requests r
@@ -146,6 +165,46 @@ async function loadSession(db: D1Database, id: number): Promise<SessionRow> {
   if (!s) throw new ApiError(404, "not_found", "Session inconnue");
   return s;
 }
+
+adminRoutes.get("/sessions", async (c) => {
+  // état calculé en SQL (même règle que sessionStatus) : clôturée, commencée (un coup d'envoi passé), ou à venir
+  const rows = await c.env.DB.prepare(
+    `SELECT s.*,
+            (SELECT COUNT(*) FROM session_members sm WHERE sm.session_id = s.id AND sm.left_at IS NULL) AS member_count,
+            CASE WHEN s.closed_at IS NOT NULL THEN 'closed'
+                 WHEN EXISTS (SELECT 1 FROM matches m WHERE m.competition_code = s.competition_code AND m.season = s.season
+                                 AND m.matchday BETWEEN s.start_matchday AND s.end_matchday AND m.kickoff_utc <= ?)
+                 THEN 'running' ELSE 'upcoming' END AS status
+       FROM sessions s ORDER BY s.id`,
+  )
+    .bind(now())
+    .all<SessionRow & { member_count: number; status: string }>();
+  return c.json(rows.results.map((s) => ({ ...sessionJson(s, s.status), memberCount: s.member_count })));
+});
+
+adminRoutes.get("/sessions/:id/members", async (c) => {
+  const id = paramId(c.req.param("id"));
+  const db = c.env.DB;
+  await loadSession(db, id);
+  const rows = await db
+    .prepare(
+      `SELECT sm.user_id, u.phone, u.pseudo, sm.joined_at, sm.left_at, u.must_change_password
+         FROM session_members sm JOIN users u ON u.id = sm.user_id
+        WHERE sm.session_id = ? ORDER BY sm.joined_at, sm.user_id`,
+    )
+    .bind(id)
+    .all<{ user_id: number; phone: string; pseudo: string | null; joined_at: string; left_at: string | null; must_change_password: number }>();
+  return c.json(
+    rows.results.map((m) => ({
+      userId: m.user_id,
+      phone: m.phone,
+      pseudo: m.pseudo,
+      joinedAt: m.joined_at,
+      leftAt: m.left_at,
+      neverLoggedIn: m.must_change_password === 1,
+    })),
+  );
+});
 
 adminRoutes.post("/sessions", async (c) => {
   const body = await readJson(c.req.raw);
