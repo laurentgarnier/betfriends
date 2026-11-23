@@ -5,5 +5,6 @@ import "./styles/access.css";
 import "./styles/layout.css";
 import "./styles/pronos.css";
 import "./styles/ranking.css";
+import "./styles/competition.css";
 
 render(<App />, document.getElementById("app")!);

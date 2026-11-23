@@ -10,6 +10,26 @@ export const LEAGUE_NAMES: Record<string, { name: string; short: string }> = {
   BSA: { name: "Brasileirão", short: "Brasileirão" },
 };
 
+export type Zones = { cl: [number, number]; europe: [number, number]; relegation: [number, number] };
+export type ZoneKey = keyof Zones;
+
+/** Zones du classement (rangs inclus). Les autres championnats : voir zonesFor. */
+export const ZONES: Record<string, Zones> = {
+  FL1: { cl: [1, 4], europe: [5, 6], relegation: [16, 18] },
+};
+
+/** Zones d'un championnat ; par défaut C1 1-4, Europe 5-6, relégation = 3 derniers. */
+export function zonesFor(code: string, size: number): Zones {
+  return ZONES[code] ?? { cl: [1, 4], europe: [5, 6], relegation: [Math.max(1, size - 2), size] };
+}
+
+export function zoneOf(zones: Zones, position: number): ZoneKey | null {
+  for (const k of ["cl", "europe", "relegation"] as const) {
+    if (position >= zones[k][0] && position <= zones[k][1]) return k;
+  }
+  return null;
+}
+
 export function leagueName(code: string): string {
   return LEAGUE_NAMES[code]?.name ?? code;
 }

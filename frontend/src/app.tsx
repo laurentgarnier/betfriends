@@ -5,6 +5,8 @@ import { matchPath, navigate, useRoute } from "./lib/router";
 import { Layout } from "./components/Layout";
 import { SessionProvider } from "./lib/session";
 import { FirstLogin } from "./screens/FirstLogin";
+import { Club } from "./screens/Club";
+import { Competition } from "./screens/Competition";
 import { Join } from "./screens/Join";
 import { Login } from "./screens/Login";
 import { Profile } from "./screens/Profile";
@@ -35,7 +37,8 @@ function Routes() {
   const join = matchPath("/join/:code", path);
   const isPublic = path === "/login" || path === "/reset" || join !== null;
   const stats = matchPath("/stats/:userId", path);
-  const known = path === "/welcome" || path === "/profile" || path in TITLES || stats !== null || isPublic;
+  const club = matchPath("/club/:teamId", path);
+  const known = path === "/welcome" || path === "/profile" || path in TITLES || stats !== null || club !== null || isPublic;
 
   let redirect: string | null = null;
   if (!loading) {
@@ -63,6 +66,9 @@ function Routes() {
   if (path === "/pronos") return <Pronos />;
   if (path === "/ranking") return <Ranking />;
   if (path === "/stats" || stats) return <Stats />;
+  if (path === "/competition") return <Competition />;
+  if (path === "/club") return <Club />;
+  if (club) return <Club teamId={Number(club.teamId)} />;
   return <Placeholder title={TITLES[path] ?? "Pronos"} />;
 }
 

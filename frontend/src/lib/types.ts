@@ -133,6 +133,7 @@ export type LiveResponse = { matches: LiveMatch[] };
 // GET /competitions/:code/matches
 export type Fixture = {
   id: number;
+  matchday: number;
   kickoffUtc: string;
   status: MatchStatus;
   liveMinute: string | null;

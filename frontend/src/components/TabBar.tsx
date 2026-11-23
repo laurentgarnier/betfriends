@@ -3,7 +3,8 @@ import { useRoute } from "../lib/router";
 import { useSelectedSession } from "../lib/session";
 
 export function TabBar() {
-  const { path } = useRoute();
+  const { path: current } = useRoute();
+  const path = current.startsWith("/club/") ? "/club" : current;
   const { session } = useSelectedSession();
   const tabs = [
     { path: "/pronos", icon: "⚽", label: "Pronos" },
