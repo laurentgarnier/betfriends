@@ -89,6 +89,16 @@ it("choisir un club suivi appelle PUT /me/favorites", async () => {
   await waitFor(() => expect(calls.find((c) => c.key === "PUT /me/favorites/FL1")?.body).toEqual({ team_id: 9 }));
 });
 
+it("ne plus suivre de club envoie { team_id: null }", async () => {
+  handlers["GET /competitions/FL1/standings"] = () =>
+    json(200, { updatedAt: null, table: [{ position: 1, team: { id: 9, name: "PSG", shortName: "PSG", crest: null }, points: 1, playedGames: 1, goalDifference: 0, won: 0, draw: 0, lost: 0, form: [] }] });
+  handlers["PUT /me/favorites/FL1"] = () => json(200, baseMe());
+  open(baseMe({ favorites: [{ competitionCode: "FL1", teamId: 9 }] }));
+  fireEvent.click(await screen.findByRole("button", { name: /Ligue 1.*PSG/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Ne plus suivre de club" }));
+  await waitFor(() => expect(calls.find((c) => c.key === "PUT /me/favorites/FL1")?.body).toEqual({ team_id: null }));
+});
+
 it("pas d'entrée admin pour un joueur", async () => {
   open(baseMe());
   await screen.findByText("Les potes");

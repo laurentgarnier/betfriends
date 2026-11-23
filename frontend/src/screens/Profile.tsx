@@ -56,7 +56,7 @@ function ClubRow({ code, me, onChange }: { code: string; me: Me; onChange: (m: M
   async function choose(teamId: number | null) {
     setBusy(true);
     try {
-      const next = await api<Me>("PUT", `/me/favorites/${code}`, teamId === null ? null : { team_id: teamId });
+      const next = await api<Me>("PUT", `/me/favorites/${code}`, { team_id: teamId });
       onChange(next);
       setOpen(false);
     } catch (e) {
