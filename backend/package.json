@@ -1,0 +1,21 @@
+{
+  "name": "betfriends-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run",
+    "deploy": "wrangler deploy",
+    "db:migrate": "wrangler d1 migrations apply betfriends --remote"
+  },
+  "dependencies": {
+    "hono": "^4.13.20"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@cloudflare/workers-types": "^5.20261123.1",
+    "typescript": "^7.0.2",
+    "vitest": "~4.1.0",
+    "wrangler": "^4.166.0"
+  }
+}
