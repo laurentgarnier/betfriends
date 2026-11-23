@@ -24,7 +24,24 @@ const isWatched = (m: MatchdayMatch, now: number) =>
 
 const clamp =(n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
-function PronosBody({ session }: { session: MeSession }) {
+type X2Count = { left: number; total: number };
+
+/** Compteur de bonus X2 de la session, dans l'en-tête : « X2 » puis « reste 2/3 » ; grisé quand il n'en reste plus. */
+function X2Counter({ count }: { count: X2Count }) {
+  return (
+    <span
+      class={`x2-counter${count.left === 0 ? " is-empty" : ""}`}
+      aria-label={`Bonus X2 : il en reste ${count.left} sur ${count.total}`}
+    >
+      <span class="x2-counter-title" aria-hidden="true">
+        X2
+      </span>
+      <span class="x2-counter-left" aria-hidden="true">{`reste ${count.left}/${count.total}`}</span>
+    </span>
+  );
+}
+
+function PronosBody({ session, onX2 }: { session: MeSession; onX2: (c: X2Count | null) => void }) {
   const { me } = useAuth();
   const { sessions } = useSelectedSession();
   const { query } = useRoute();
@@ -85,6 +102,14 @@ function PronosBody({ session }: { session: MeSession }) {
     return () => window.removeEventListener("bf:online", h);
   }, []);
 
+  // compteur X2 de l'en-tête : la journée affichée fait foi, sinon les infos de session
+  const shown = view.data && view.data.matchday === md ? view.data : null;
+  const counterLeft = shown?.x2Left ?? info.data?.x2Left;
+  const counterTotal = info.data?.x2PerPlayer;
+  useEffect(() => {
+    onX2(counterLeft !== undefined && counterTotal !== undefined ? { left: counterLeft, total: counterTotal } : null);
+  }, [counterLeft, counterTotal, onX2]);
+
   if (md === null) {
     if (info.error) return <Retry text={info.error.message} onRetry={info.reload} />;
     return <p class="muted">Chargement…</p>;
@@ -95,6 +120,7 @@ function PronosBody({ session }: { session: MeSession }) {
   const x2Total = info.data?.x2PerPlayer;
   const x2Left = data?.x2Left ?? info.data?.x2Left;
   const x2Available = !!data && data.x2Left > 0 && !data.matches.some((m) => m.myX2);
+
   const favTeamId = me?.favorites.find((f) => f.competitionCode === session.competitionCode)?.teamId ?? null;
   const alsoFor = sessions
     .filter(
@@ -132,9 +158,6 @@ function PronosBody({ session }: { session: MeSession }) {
           ‹
         </button>
         <span class="md-title">{data ? `Journée ${md} · ${data.predictedCount}/${data.matches.length} pronos` : `Journée ${md}`}</span>
-        {x2Left !== undefined && x2Total !== undefined && (
-          <span class="md-x2">{`X2 ${x2Left}/${x2Total}`}</span>
-        )}
         <button
           type="button"
           class="md-nav"
@@ -193,5 +216,10 @@ function Retry({ text, onRetry }: { text: string; onRetry: () => void }) {
 
 export function Pronos() {
   const { session } = useSelectedSession();
-  return <Layout>{session && <PronosBody key={session.id} session={session} />}</Layout>;
+  const [x2, setX2] = useState<X2Count | null>(null);
+  return (
+    <Layout headerExtra={session && x2 ? <X2Counter count={x2} /> : undefined}>
+      {session && <PronosBody key={session.id} session={session} onX2={setX2} />}
+    </Layout>
+  );
 }

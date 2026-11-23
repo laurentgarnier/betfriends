@@ -281,26 +281,25 @@ it("match verrouillé : score réel, points et pronos des autres", async () => {
   expect(within(sheet).getByText("—")).toBeTruthy();
 });
 
-it("ligne de match : cotes sous les cases, dans l'ordre 1 / N / 2, issue de mon prono en évidence", async () => {
+it("carte de match : blasons et cases en haut, noms et cotes dessous, X2 et heure à gauche", async () => {
   handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([{ ...M10, myPrediction: { home: 2, away: 1 } }]));
   open();
   const odds = await screen.findByRole("list", { name: "Cotes Lens - Lyon" });
-  const row = odds.closest(".match-row")!;
-  // ligne 1 : [X2] Lens [blason] [score] – [score] [blason] Lyon
-  const line = row.querySelector(".mr-line")!;
-  expect(line.querySelector(".mr-team.home .mr-name")!.textContent).toBe("Lens");
-  expect(line.querySelector(".mr-team.away .mr-name")!.textContent).toBe("Lyon");
-  expect(within(line as HTMLElement).getByLabelText("Score Lens")).toBeTruthy();
-  expect(within(line as HTMLElement).getByLabelText("Score Lyon")).toBeTruthy();
-  // ligne 2, sous les cases : l'heure puis les trois cotes
-  const sub = row.querySelector(".mr-sub")!;
-  expect(sub.contains(odds)).toBe(true);
-  expect(line.compareDocumentPosition(sub) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(sub.querySelector(".mr-time")!.textContent).toBe("20:45");
+  const row = odds.closest(".match-row")! as HTMLElement;
+  expect(row.querySelector(".mr-name.home")!.textContent).toBe("⭐Lens"); // club suivi : étoile devant le nom
+  expect(row.querySelector(".mr-name.away")!.textContent).toBe("Lyon");
+  const score = row.querySelector(".mr-score")! as HTMLElement;
+  expect(within(score).getByLabelText("Score Lens")).toBeTruthy();
+  expect(within(score).getByLabelText("Score Lyon")).toBeTruthy();
+  // colonne de gauche : le X2 au-dessus de l'heure
+  const side = row.querySelector(".mr-side")! as HTMLElement;
+  expect(side.querySelector(".mr-time")!.textContent).toBe("20:45");
+  expect(within(side).getByRole("button", { name: "Poser le X2" })).toBeTruthy();
   const items = within(odds).getAllByRole("listitem");
   expect(items.map((li) => li.textContent)).toEqual(["1 · 21 pts", "N · 33 pts", "2 · 34 pts"]);
   expect(items.map((li) => li.className)).toEqual(["mine", "", ""]);
 });
+
 
 it("cotes sans points potentiels : tiret", async () => {
   handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([{ ...M10, potential: null }]));
@@ -402,7 +401,19 @@ it("compteurs de pronos et de X2", async () => {
   handlers["GET /sessions/1/matchdays/14"] = () => json(200, view(nine));
   open();
   await screen.findByText("Journée 14 · 6/9 pronos");
-  expect(screen.getByText("X2 2/3")).toBeTruthy(); // pastille or de la barre de journée
+  // compteur X2 dans l'en-tête, plus dans la barre de journée
+  const counter = await screen.findByLabelText("Bonus X2 : il en reste 2 sur 3");
+  expect(counter.closest(".app-header")).toBeTruthy();
+  expect(counter.textContent).toBe("X2reste 2/3");
+  expect(counter.className).not.toContain("empty");
+  expect(document.querySelector(".md-bar")!.textContent).not.toContain("X2");
+});
+
+it("compteur X2 grisé quand il n'en reste plus", async () => {
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, { ...view([M10]), x2Left: 0 });
+  open();
+  const counter = await screen.findByLabelText("Bonus X2 : il en reste 0 sur 3");
+  expect(counter.className).toContain("is-empty");
 });
 
 it("navigation entre journées via ‹ › et ?matchday=", async () => {

@@ -61,40 +61,39 @@
 
 ### 5.1 Pronos
 
-✅ **Direction retenue : liste compacte, tout le match sur une ligne** (maquette « Noir & orange sport » validée), de façon à voir presque toute la journée sans défiler.
+✅ **Direction retenue : une carte par match, gros blasons** (maquette v3 validée, remplace la liste compacte sur une ligne).
 
 ```
+  Ligue 1                               ╭───────╮
+  Les potes ▾                           │  X2   │ (ZI)   ← compteur X2 dans l'en-tête (Pronos seulement)
+                                        │reste 2/3│
   ╭─────────────────────────────────────────────────╮
-  │ ‹      Journée 14 · 6/9 pronos     (X2 2/3)   › │   ← carte arrondie, pastille or
+  │ ‹          Journée 14 · 6/9 pronos            › │
   ╰─────────────────────────────────────────────────╯
   VENDREDI 28 NOVEMBRE
   ╭─────────────────────────────────────────────────╮
-  │     ⭐ Lens (5) [écu] [2] – [1] [écu] Lille (9)    │   ← ligne 1
-  │ 20:45  ▐1 · 21 pts▌  N · 33 pts  2 · 34 pts  (X2)│   ← ligne 2 : cotes sous les cases, X2 au bout
-  ├─────────────────────────────────────────────────┤
-  │        Rennes [écu] [–] – [–] [écu] Monaco      │
-  │ 21:00  1 · 27 pts  N · 35 pts  2 · 25 pts (┆X2┆)│   ← X2 disponible (pointillés)
+  │ (X2)    [ÉCU]     ┌──┐   ┌──┐     [ÉCU]          │   ← blasons 46 px, cases 44×46
+  │         ●●●●● (5) │ 2│ – │ 1│ ●●●●● (9)          │   ← forme + (rang)
+  │ 20:45   ⭐ Lens  ▐1 · 21 pts▌ N · 33  2 · 34  Lille │   ← noms 17 px, cotes au centre
   ╰─────────────────────────────────────────────────╯
-  SAMEDI 29 NOVEMBRE
+     (petit espace entre les cartes)
   ╭─────────────────────────────────────────────────╮
-  │          PSG [écu]   2 – 0   [écu] Nantes       │   ← score réel en gras (rouge en direct)
-  │ (63')   🔒 Ton prono 1-0 · +17 pts provisoires  │
-  │            voir les pronos des autres           │
-  ├─────────────────────────────────────────────────┤
-  │          Lyon [écu]  1 – 1   [écu] Marseille    │
-  │ Terminé 🔒 Ton prono 1-0 · +0 pts               │
+  │ (67')    [ÉCU]       2 – 0        [ÉCU]           │   ← score réel (rouge en direct)
+  │          ●●●●● (1)               ●●●●● (17)       │
+  │          PSG  🔒 Ton prono 2-0 · +34 pts  Nantes  │
+  │               voir les pronos des autres          │
   ╰─────────────────────────────────────────────────╯
 ```
-- **Ligne 1** : `Domicile [écu] [score] – [score] [écu] Extérieur`. Le nom du club qui reçoit est aligné à droite contre son écusson, celui du visiteur à gauche après le sien (nom affiché choisi par l'admin, sinon nom court, à défaut le nom complet, tronqué par « … » s'il est trop long), suivi en petit et en gris de son **rang au classement entre parenthèses**, ex. « OL (3) » (rien si le classement n'est pas connu) ; le bloc des scores est centré. Sous chaque nom, en petit : les pastilles de forme du club (5 derniers matchs, V vert / N gris / D rouge, la plus récente à droite), lues dans le classement de la compétition ; rien si la forme n'est pas connue.
-- **Joker X2** en pastille entière **au bout de la ligne 2**, juste après les cotes qu'il double (la ligne 1 garde ainsi toute sa largeur pour les noms), jamais rognée : pastille or « X2 » quand il est posé (toucher pour le retirer) ; pastille « X2 » en pointillés quand il est disponible (toucher pour le poser) ; emplacement invisible de même largeur sinon (verrouillé sans joker, ou joker déjà posé ailleurs), pour garder l'alignement.
-- Match non verrouillé : deux cases de score 30×30 aux coins arrondis (vides : fond gris clair et « – » ; remplies : fond orange pâle).
-- Match verrouillé : le score réel en gras à la place des cases (rouge en direct), « – » tant qu'il n'y a pas de score.
-- **Ligne 2**, sous les scores : à gauche (≈ 44 px) l'heure du coup d'envoi `HH:MM`, ou la pastille rouge du direct avec la minute, ou « Terminé » (grisé) ; puis
-  - match non verrouillé : trois cases égales `1 · 21 pts`, `N · 33 pts`, `2 · 34 pts` (cotes en points, « – » si inconnues) ; l'issue de mon prono enregistré s'allume (fond orange pâle, gras) ;
-  - match verrouillé : une ligne centrée « 🔒 Ton prono 2-0 · +34 pts » (+ « provisoires » tant que le match n'est pas terminé, « pas de prono » sinon) et le lien « voir les pronos des autres ».
-- Compteur « x/9 pronos » dans la barre de journée pour repérer les oublis ; pastille or « X2 restants/total ».
-- Club suivi : ligne sur fond jaune pâle + ⭐ devant le club qui reçoit.
-- Sous la ligne 2 : « compte aussi pour : … » et les messages d'état (« ✓ enregistré », erreurs).
+- **Carte** par match (fond carte, bordure fine, coins 14 px, 8 px entre deux cartes) ; club suivi : fond jaune pâle + ⭐ devant le nom du club qui reçoit.
+- **Colonne de gauche** (≈ 38 px) : le **joker X2** en haut (pastille 36×28 : or « X2 » quand il est posé — toucher pour le retirer ; pointillés or quand il est disponible — toucher pour le poser ; emplacement invisible sinon, pour garder l'alignement), et dessous, centrée dans la hauteur restante, l'heure `HH:MM`, la pastille rouge du direct avec la minute, ou « Terminé ».
+- **Ligne 1** : blason du club qui reçoit (46 px), au centre les deux cases de score de même hauteur (44×46, chiffre 20 px ; vides : fond gris et « – » ; remplies : fond orange pâle), blason du visiteur. Match verrouillé : le score réel en gros à la place des cases (rouge en direct).
+- **Ligne 2**, sous chaque blason : pastilles de forme (5 derniers matchs, V vert / N gris / D rouge, la plus récente à droite) puis **rang au classement entre parenthèses**, ex. « (3) » ; rien si inconnus.
+- **Ligne 3** : nom de chaque club sous son blason (17 px, gras ; nom affiché choisi par l'admin, sinon nom court, tronqué par « … ») et, au centre sous les cases :
+  - match non verrouillé : `1 · 21 pts`, `N · 33 pts`, `2 · 34 pts` (cotes en points, « – » si inconnues) ; l'issue de mon prono enregistré s'allume (fond orange pâle, gras) ;
+  - match verrouillé : « 🔒 Ton prono 2-0 · +34 pts » (+ « provisoires » tant que le match n'est pas terminé, « pas de prono » sinon) et le lien « voir les pronos des autres ».
+- Sous la ligne 3 : « compte aussi pour : … » et les messages d'état (« ✓ enregistré », erreurs).
+- Barre de journée : « Journée 14 · x/9 pronos » pour repérer les oublis, flèches ‹ ›.
+- **Compteur de bonus X2** dans l'en-tête, collé à l'avatar, sur l'écran Pronos seulement : bloc or « X2 » / « reste 2/3 » ; bloc gris à contour quand il n'en reste plus (« reste 0/3 »).
 
 Rappel des règles d'interaction :
 - Saisie par deux champs numériques (clavier numérique), enregistrement automatique à la sortie de la ligne (pas de bouton « Valider » global), confirmation discrète « ✓ enregistré ».

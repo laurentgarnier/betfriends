@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api, ApiError } from "../lib/api";
 import { formatTime } from "../lib/format";
 import { useOnline } from "../lib/hooks";
-import type { Form, MatchdayMatch, Outcome, Score, Team } from "../lib/types";
+import type { Form, MatchdayMatch, Outcome, Score } from "../lib/types";
 import { Crest } from "./Crest";
 import { FormDots } from "./FormDots";
 import { ScoreInput } from "./ScoreInput";
@@ -40,15 +40,12 @@ function errorText(e: unknown): string {
   return (e as Error).message;
 }
 
-/** Nom court du club suivi de son classement, avec ses pastilles de forme en petit dessous quand elles sont connues. */
-function TeamLabel({ team, form, rank }: { team: Team; form?: Form[]; rank?: number }) {
+/** Sous le blason : pastilles de forme puis rang au classement entre parenthèses (rien si inconnus). */
+function TeamMeta({ form, rank, side }: { form?: Form[]; rank?: number; side: "home" | "away" }) {
   return (
-    <span class="mr-label">
-      <span class="mr-title">
-        <span class="mr-name">{team.shortName ?? team.name}</span>
-        {rank !== undefined && <span class="mr-rank">({rank})</span>}
-      </span>
+    <span class={`mr-meta ${side}`}>
       {form && form.length > 0 && <FormDots form={form} />}
+      {rank !== undefined && <span class="mr-rank">({rank})</span>}
     </span>
   );
 }
@@ -292,96 +289,98 @@ export function MatchRow({
   const realScore =
     match.homeScore === null || match.awayScore === null ? "–" : `${match.homeScore} – ${match.awayScore}`;
 
+  const timeCell = live ? (
+    <span class="live-pill">{match.liveMinute ?? "direct"}</span>
+  ) : match.status === "FINISHED" ? (
+    <span class="mr-finished">Terminé</span>
+  ) : (
+    <span>{formatTime(match.kickoffUtc)}</span>
+  );
+
   return (
     <li ref={rowRef} class={`match-row${fav ? " fav" : ""}${match.locked ? " locked" : ""}${live ? " live" : ""}`} onFocusOut={onFocusOut}>
-      <div class="mr-line">
-        <span class="mr-team home">
-          {fav && (
-            <span class="mr-fav" aria-hidden="true">
-              ⭐
-            </span>
-          )}
-          <TeamLabel team={match.home} form={forms?.get(match.home.id)} rank={ranks?.get(match.home.id)} />
-          <Crest team={match.home} size={22} />
-        </span>
-        <span class="mr-score">
-          {match.locked ? (
-            <b class="real-score">{realScore}</b>
-          ) : (
-            <>
-              <ScoreInput
-                label={`Score ${match.home.name}`}
-                value={home}
-                onChange={(v) => {
-                  values.current = { ...values.current, home: v };
-                  setHome(v);
-                }}
-              />
-              <span class="mr-dash" aria-hidden="true">
-                –
-              </span>
-              <ScoreInput
-                label={`Score ${match.away.name}`}
-                value={away}
-                onChange={(v) => {
-                  values.current = { ...values.current, away: v };
-                  setAway(v);
-                }}
-              />
-            </>
-          )}
-        </span>
-        <span class="mr-team away">
-          <Crest team={match.away} size={22} />
-          <TeamLabel team={match.away} form={forms?.get(match.away.id)} rank={ranks?.get(match.away.id)} />
-        </span>
-      </div>
-      <div class="mr-sub">
-        <span class="mr-time">
-          {live ? (
-            <span class="live-pill">{match.liveMinute ?? "direct"}</span>
-          ) : match.status === "FINISHED" ? (
-            <span class="mr-finished">Terminé</span>
-          ) : (
-            <span>{formatTime(match.kickoffUtc)}</span>
-          )}
-        </span>
-        {match.locked ? (
-          <div class="mr-result">
-            <span>
-              <span class="lock" aria-label="verrouillé">
-                🔒
-              </span>{" "}
-              {saved ? (
-                <>
-                  <span>{`Ton prono ${saved.home}-${saved.away}`}</span>
-                  {match.myPoints && (
-                    <>
-                      {" · "}
-                      <b class="mr-points">{`+${match.myPoints.total} pts${match.myPoints.provisional ? " provisoires" : ""}`}</b>
-                    </>
-                  )}
-                </>
-              ) : (
-                <span class="muted">pas de prono</span>
-              )}
-            </span>
-            {match.others && (
-              <button type="button" class="link-btn" onClick={() => setOthersOpen(true)}>
-                voir les pronos des autres
-              </button>
-            )}
-          </div>
-        ) : (
-          <ul class="odds" aria-label={`Cotes ${match.home.name} - ${match.away.name}`}>
-            {odd("1", pot?.home)}
-            {odd("N", pot?.draw)}
-            {odd("2", pot?.away)}
-          </ul>
-        )}
-        {/* bonus X2 en bout de ligne des cotes : il multiplie les points affichés juste à côté */}
+      {/* colonne de gauche : bonus X2 en haut, heure / minute / « Terminé » centrée dessous */}
+      <div class="mr-side">
         <span class="mr-joker">{joker}</span>
+        <span class="mr-time">{timeCell}</span>
       </div>
+      <span class="mr-crest home">
+        <Crest team={match.home} size={46} />
+      </span>
+      <span class="mr-score">
+        {match.locked ? (
+          <b class="real-score">{realScore}</b>
+        ) : (
+          <>
+            <ScoreInput
+              label={`Score ${match.home.name}`}
+              value={home}
+              onChange={(v) => {
+                values.current = { ...values.current, home: v };
+                setHome(v);
+              }}
+            />
+            <span class="mr-dash" aria-hidden="true">
+              –
+            </span>
+            <ScoreInput
+              label={`Score ${match.away.name}`}
+              value={away}
+              onChange={(v) => {
+                values.current = { ...values.current, away: v };
+                setAway(v);
+              }}
+            />
+          </>
+        )}
+      </span>
+      <span class="mr-crest away">
+        <Crest team={match.away} size={46} />
+      </span>
+      <TeamMeta side="home" form={forms?.get(match.home.id)} rank={ranks?.get(match.home.id)} />
+      <TeamMeta side="away" form={forms?.get(match.away.id)} rank={ranks?.get(match.away.id)} />
+      <span class="mr-name home">
+        {fav && (
+          <span class="mr-fav" aria-hidden="true">
+            ⭐
+          </span>
+        )}
+        {match.home.shortName ?? match.home.name}
+      </span>
+      {match.locked ? (
+        <div class="mr-result">
+          <span>
+            <span class="lock" aria-label="verrouillé">
+              🔒
+            </span>{" "}
+            {saved ? (
+              <>
+                <span>{`Ton prono ${saved.home}-${saved.away}`}</span>
+                {match.myPoints && (
+                  <>
+                    {" · "}
+                    <b class="mr-points">{`+${match.myPoints.total} pts${match.myPoints.provisional ? " provisoires" : ""}`}</b>
+                  </>
+                )}
+              </>
+            ) : (
+              <span class="muted">pas de prono</span>
+            )}
+          </span>
+          {match.others && (
+            <button type="button" class="link-btn" onClick={() => setOthersOpen(true)}>
+              voir les pronos des autres
+            </button>
+          )}
+        </div>
+      ) : (
+        <ul class="odds" aria-label={`Cotes ${match.home.name} - ${match.away.name}`}>
+          {odd("1", pot?.home)}
+          {odd("N", pot?.draw)}
+          {odd("2", pot?.away)}
+        </ul>
+      )}
+      <span class="mr-name away">{match.away.shortName ?? match.away.name}</span>
       {(alsoFor.length > 0 || status) && (
         <div class="mr-notes">
           {status && <span class={`mr-status ${status.kind}`}>{status.text}</span>}

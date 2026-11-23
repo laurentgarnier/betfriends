@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { useAuth } from "../lib/auth";
 import { initials } from "../lib/format";
@@ -6,7 +7,7 @@ import { navigate } from "../lib/router";
 import { useSelectedSession } from "../lib/session";
 import { Sheet } from "./Sheet";
 
-export function Header() {
+export function Header({ extra }: { extra?: ComponentChildren }) {
   const { me } = useAuth();
   const { session, sessions, select } = useSelectedSession();
   const [open, setOpen] = useState(false);
@@ -33,6 +34,7 @@ export function Header() {
       ) : (
         <span class="session-pick static">{title}</span>
       )}
+      {extra}
       <button type="button" class="avatar" aria-label="Profil" onClick={() => navigate("/profile")}>
         <span aria-hidden="true">{initials(me?.pseudo)}</span>
       </button>
