@@ -1,14 +1,30 @@
-// Génère une paire de clés VAPID pour les notifications de rappel (à faire une seule fois).
-// Usage : npm run vapid, puis suivre les indications affichées (deux secrets Cloudflare).
+// Clés VAPID des notifications de rappel (à faire une seule fois).
+//   npm run vapid           → génère les clés ET les enregistre comme secrets Cloudflare (aucun copier-coller)
+//   npm run vapid -- --print → génère et affiche seulement les clés (enregistrement manuel)
+// Les valeurs sont transmises à « wrangler secret put » par l'entrée standard : la saisie masquée de la
+// console, où le collage ne marche pas toujours sous Windows, n'est pas utilisée.
+import { spawnSync } from "node:child_process";
+
 const { publicKey, privateKey } = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
 const raw = new Uint8Array(await crypto.subtle.exportKey("raw", publicKey));
 const jwk = await crypto.subtle.exportKey("jwk", privateKey);
-const b64url = (b) => Buffer.from(b).toString("base64url");
+const secrets = {
+  VAPID_PUBLIC_KEY: Buffer.from(raw).toString("base64url"),
+  VAPID_PRIVATE_KEY: jwk.d,
+};
 
-console.log("Clés des rappels générées. Lance ces deux commandes depuis le dossier backend");
-console.log("et colle la valeur correspondante quand elle est demandée :\n");
-console.log("1) npx wrangler secret put VAPID_PUBLIC_KEY");
-console.log(`   valeur : ${b64url(raw)}\n`);
-console.log("2) npx wrangler secret put VAPID_PRIVATE_KEY");
-console.log(`   valeur : ${jwk.d}\n`);
-console.log("Garde ces valeurs pour toi : en changer plus tard oblige chaque joueur à réactiver ses rappels.");
+if (process.argv.includes("--print")) {
+  for (const [name, value] of Object.entries(secrets)) console.log(`${name} = ${value}`);
+  process.exit(0);
+}
+
+for (const [name, value] of Object.entries(secrets)) {
+  console.log(`Enregistrement du secret ${name}…`);
+  const r = spawnSync("npx", ["wrangler", "secret", "put", name], { input: value, stdio: ["pipe", "inherit", "inherit"], shell: true });
+  if (r.status !== 0) {
+    console.error(`\nÉchec pour ${name} (code ${r.status}). Vérifie « npx wrangler login » puis relance « npm run vapid ».`);
+    process.exit(1);
+  }
+}
+console.log("\nClés des rappels enregistrées. Prochaine étape : npm run deploy (après npm run db:migrate si ce n'est pas fait).");
+console.log("Ne relance pas ce script ensuite : de nouvelles clés obligeraient chaque joueur à réactiver ses rappels.");

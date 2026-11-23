@@ -633,7 +633,7 @@ npx wrangler secret put FOOTBALL_DATA_TOKEN
 npx wrangler secret put SPORTAPI_KEY
 npx wrangler secret put ODDS_API_KEY
 npx wrangler secret put BOOTSTRAP_SECRET
-npm run vapid                              # clés des rappels : suivre les 2 « wrangler secret put » affichés
+npm run vapid                              # clés des rappels : génère et enregistre les 2 secrets VAPID
 npx wrangler deploy
 ```
 `wrangler.toml` (extrait) :
