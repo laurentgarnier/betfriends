@@ -89,3 +89,64 @@ it("l'onglet actif est mis en évidence", async () => {
   expect(tab.className).toContain("active");
   expect(screen.getByRole("link", { name: /Pronos/ }).className).not.toContain("active");
 });
+
+const label = (t: string) => screen.findByText(t, { selector: ".session-label" });
+
+it("l'invitation l'emporte sur la session persistée et est persistée", async () => {
+  localStorage.setItem("bf.session", "1");
+  sessionStorage.setItem("bf.join", "ABC");
+  handlers["GET /join/ABC"] = () => json(200, { name: "Bureau", competitionCode: "PL", stake: "" });
+  open([S1, S2]);
+  await label("PL · Bureau");
+  expect(localStorage.getItem("bf.session")).toBe("2");
+  expect(sessionStorage.getItem("bf.join")).toBeNull();
+});
+
+it("invitation en échec : la session persistée reste, le code est retiré", async () => {
+  localStorage.setItem("bf.session", "2");
+  sessionStorage.setItem("bf.join", "BAD");
+  open([S1, S2]);
+  await label("PL · Bureau");
+  await waitFor(() => expect(sessionStorage.getItem("bf.join")).toBeNull());
+  expect(localStorage.getItem("bf.session")).toBe("2");
+});
+
+it("invitation sans session correspondante : retombe sur la première", async () => {
+  sessionStorage.setItem("bf.join", "ABC");
+  handlers["GET /join/ABC"] = () => json(200, { name: "Inconnue", competitionCode: "SA", stake: "" });
+  open([S1, S2]);
+  await label("Ligue 1 · Les potes");
+  await waitFor(() => expect(sessionStorage.getItem("bf.join")).toBeNull());
+});
+
+it("session persistée quittée : première session active", async () => {
+  localStorage.setItem("bf.session", "3");
+  open([S1, S2, S3]);
+  await label("Ligue 1 · Les potes");
+});
+
+it("localStorage indisponible : l'app s'affiche avec la première session", async () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation((k: string) => {
+    if (k === "bf.token") return "tok";
+    throw new Error("denied");
+  });
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("denied");
+  });
+  open([S1, S2]);
+  await label("Ligue 1 · Les potes");
+  fireEvent.click(screen.getByText("Ligue 1 · Les potes", { exact: false }));
+  fireEvent.click(screen.getByRole("button", { name: "PL · Bureau" }));
+  await label("PL · Bureau");
+  vi.restoreAllMocks();
+});
+
+it("Continuer sur une invitation (connecté) sélectionne la session rejointe", async () => {
+  localStorage.setItem("bf.session", "1");
+  handlers["GET /join/ABC"] = () => json(200, { name: "Bureau", competitionCode: "PL", stake: "x" });
+  open([S1, S2], "#/join/ABC");
+  fireEvent.click(await screen.findByRole("button", { name: "Continuer" }));
+  await waitFor(() => expect(location.hash).toBe("#/pronos"));
+  expect(localStorage.getItem("bf.session")).toBe("2");
+  await label("PL · Bureau");
+});
