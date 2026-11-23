@@ -15,7 +15,7 @@
   overflow: hidden; overflow-wrap: anywhere;
 }
 .lantern-who { margin-top: 4px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lantern-gap { margin-top: 2px; font-size: 0.85rem; opacity: 0.95; }
+.lantern-gap { overflow-wrap: anywhere; margin-top: 2px; font-size: 0.85rem; opacity: 0.95; }
 
 .podium { list-style: none; margin: 0 0 12px; padding: 0; display: flex; align-items: flex-end; gap: 8px; }
 .podium-item {

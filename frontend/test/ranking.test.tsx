@@ -161,3 +161,29 @@ it("l'onglet Live appelle live=1, affiche « provisoire » et recharge toutes le
   });
   await waitFor(() => expect(count()).toBe(2));
 });
+
+it("onglet Journée : si la session ne charge pas, affiche l'erreur et réessaie", async () => {
+  handlers["/sessions/1"] = () => json(500, { error: { code: "boom", message: "Panne serveur" } });
+  open("#/ranking?tab=matchday");
+  expect(await screen.findByText("Panne serveur")).toBeTruthy();
+  handlers["/sessions/1"] = () => json(200, INFO);
+  handlers["/sessions/1/ranking?matchday=14"] = () => json(200, RANKING);
+  fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+  expect(await screen.findByText("Toto")).toBeTruthy();
+});
+
+it("pseudo très long ou HTML rendu comme texte", async () => {
+  const long = "X".repeat(80);
+  handlers["/sessions/1/ranking"] = () =>
+    json(200, {
+      ...RANKING,
+      rows: [row(1, 1, "<i>a</i>", 10), row(2, 2, long, 9), row(3, 3, "C", 8), row(4, 4, "D", 7), row(5, 9, "Fred", 1)],
+      lanterne: { userId: 9, pseudo: "Fred", total: 1, gapToNext: 6 },
+    });
+  open();
+  const banner = await screen.findByRole("region", { name: "Lanterne rouge" });
+  expect(banner.textContent).toContain("à 6 pts de D");
+  expect(screen.getByText("<i>a</i>")).toBeTruthy();
+  expect(document.querySelector(".ranking i")).toBeNull();
+  expect(screen.getByText(long)).toBeTruthy();
+});

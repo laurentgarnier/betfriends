@@ -115,7 +115,14 @@ function RankingBody({ session, tab }: { session: MeSession; tab: Tab }) {
         )}
         {provisional && <p class="muted rank-provisional">Classement provisoire (matchs en cours)</p>}
         {!data ? (
-          ranking.error ? (
+          tab === "matchday" && md === null && info.error ? (
+            <div class="retry">
+              <p class="form-error">{info.error.message}</p>
+              <button type="button" class="btn secondary" onClick={info.reload}>
+                Réessayer
+              </button>
+            </div>
+          ) : ranking.error ? (
             <div class="retry">
               <p class="form-error">{ranking.error.message}</p>
               <button type="button" class="btn secondary" onClick={ranking.reload}>
