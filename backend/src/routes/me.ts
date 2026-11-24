@@ -140,7 +140,7 @@ meRoutes.patch("/", async (c) => {
   }
   if (newHash !== undefined) {
     await db
-      .prepare("UPDATE users SET password_hash = ?, password_salt = ?, must_change_password = 0 WHERE id = ?")
+      .prepare("UPDATE users SET password_hash = ?, password_salt = ?, must_change_password = 0, temp_password_enc = NULL WHERE id = ?")
       .bind(newHash, newHash.split("$")[2], user.id)
       .run();
   }

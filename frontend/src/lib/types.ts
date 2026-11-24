@@ -206,7 +206,13 @@ export type AdminUser = {
   active: boolean;
   mustChangePassword: boolean;
   sessionCount: number;
+  /** Sessions en cours du parieur ; absent sur une API antérieure. */
+  sessions?: { id: number; name: string }[];
+  /** Invitation possible (mot de passe provisoire conservé, pas encore changé). */
+  canInvite?: boolean;
 };
+/** GET /admin/users/:id/invite */
+export type UserInvite = { phone: string; password: string; sessions: { name: string; competitionCode: string }[] };
 export type CreateUserResponse = { user: { id: number; phone: string }; password: string };
 export type ResetPasswordResponse = { password: string };
 export type ResetRequest = { id: number; userId: number; phone: string; pseudo: string | null; requestedAt: string };

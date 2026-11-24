@@ -43,6 +43,7 @@
 - ✅ Cycle de vie : *à venir* (avant la journée de début) → *en cours* → *terminée*. Une session terminée reste consultable (classement final, stats).
 - ✅ Une session est *terminée* quand tous les matchs de ses journées sont terminés, annulés ou attribués. Un match reporté joué plus tard compte toujours (y compris après la dernière journée). L'admin peut **clôturer** une session manuellement : les matchs reportés pas encore joués sont alors traités comme annulés pour cette session.
 - ✅ Le classement d'une journée est *définitif* quand tous ses matchs non reportés sont terminés ; un match reporté joué plus tard met à jour ce classement de journée et le classement général.
+- ✅ L'administrateur peut **effacer** une session (après un avertissement) pour faire du ménage : classement, points, X2 et membres disparaissent ; les comptes et les pronos restent.
 - ✅ Seul l'administrateur crée les sessions (nombre de sessions attendu très limité). Pas d'organisateur par groupe pour l'instant.
 - ✅ Évolution possible : désigner un organisateur par session qui gère les invitations et mots de passe de son groupe.
 
@@ -51,8 +52,8 @@
 ### 3.1 Création d'un parieur
 - ✅ L'administrateur crée un parieur à partir de son **numéro de téléphone**.
 - ✅ À la création, l'administrateur **affecte un mot de passe initial** au parieur.
-- ✅ L'administrateur transmet au parieur le **lien d'invitation + son mot de passe initial** (par ses propres moyens : SMS, WhatsApp…).
-- ✅ L'administrateur peut **renvoyer l'invitation** à un membre de la session : nouveau mot de passe provisoire joint au lien si le parieur ne s'est jamais connecté, lien seul sinon (son mot de passe reste inchangé).
+- ✅ Les comptes se gèrent à un seul endroit (« Tous les parieurs ») : création, invitation, réinitialisation du mot de passe, désactivation. L'admin **affecte** ensuite les comptes aux sessions (avec un score de départ facultatif) ; une fois connecté, le joueur voit ses sessions.
+- ✅ L'administrateur transmet au parieur le **lien de l'appli + son mot de passe provisoire + ses sessions** (par ses propres moyens : SMS, WhatsApp…). Il peut renvoyer ce message, avec **le même mot de passe provisoire**, tant que le joueur ne l'a pas changé ; après une réinitialisation, le nouveau mot de passe provisoire peut à son tour être renvoyé.
 - ✅ L'administrateur peut fixer le **score de départ** de chaque membre d'une session, pour reprendre le score d'un autre site. Il s'ajoute au total du classement général (et donc au rang, à l'évolution, à la lanterne rouge et aux stats), pas aux classements par journée.
 - ✅ Le lien d'invitation d'une session ne suffit pas à y entrer : seuls les numéros ajoutés par l'administrateur à cette session y ont accès.
 - ✅ Le mot de passe initial peut être généré automatiquement par le système (8 caractères lisibles, sans 0/O ni 1/l/I) ; l'admin peut le remplacer.

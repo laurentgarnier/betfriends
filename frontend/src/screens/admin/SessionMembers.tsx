@@ -1,43 +1,43 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { Sheet } from "../../components/Sheet";
 import { showToast } from "../../components/Toast";
 import { ApiError, api } from "../../lib/api";
 import { maskPhone } from "../../lib/format";
 import { useAsync } from "../../lib/hooks";
-import { inviteLink, inviteMessage } from "../../lib/invite";
 import { leagueName } from "../../lib/leagues";
-import type { AddMemberResponse, AdminMember, AdminSession, ResetPasswordResponse } from "../../lib/types";
+import { navigate } from "../../lib/router";
+import type { AdminMember, AdminSession, AdminUser } from "../../lib/types";
 import { STATUS_LABEL } from "./AdminHome";
 import { AdminLayout } from "./AdminLayout";
-import { Volet, type VoletData } from "./Volet";
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Une erreur est survenue");
 
+/** « 152,5 » → 152.5 ; vide → undefined ; null si ce n'est pas un nombre. */
+function parsePoints(raw: string): number | undefined | null {
+  const t = raw.trim().replace(",", ".");
+  if (t === "") return undefined;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Une session : ses membres (score de départ, retrait), l'ajout de parieurs existants (avec points de départ
+ * pour une reprise), l'enjeu, la clôture et l'effacement. Les comptes (création, invitation, mot de passe) se
+ * gèrent dans l'écran Parieurs.
+ */
 export function SessionMembers({ id }: { id: number }) {
   const sessions = useAsync(() => api<AdminSession[]>("GET", "/admin/sessions"), []);
   const members = useAsync(() => api<AdminMember[]>("GET", `/admin/sessions/${id}/members`), [id]);
   const session = sessions.data?.find((s) => s.id === id);
 
-  const [volet, setVolet] = useState<VoletData | null>(null);
   const [menu, setMenu] = useState<AdminMember | null>(null);
   const [adding, setAdding] = useState(false);
-  const [phone, setPhone] = useState("");
   const [stake, setStake] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [addError, setAddError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [startFor, setStartFor] = useState<AdminMember | null>(null);
   const [startPts, setStartPts] = useState("");
   const [startError, setStartError] = useState<string | null>(null);
-  const phoneRef = useRef<HTMLInputElement>(null);
-  // volet d'ajout ouvert : le curseur va directement dans le numéro
-  useEffect(() => {
-    if (adding) phoneRef.current?.focus();
-  }, [adding]);
-
-  const link = session ? inviteLink(session.inviteCode) : "";
-  const message = (password?: string, known = false) =>
-    inviteMessage({ sessionName: session?.name ?? "", link, password, known, stake: session?.stake ?? "" });
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -57,68 +57,6 @@ export function SessionMembers({ id }: { id: number }) {
     }
   };
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      showToast("Lien copié");
-    } catch {
-      showToast("Copie impossible", "error");
-    }
-  };
-
-  const add = async (ev: Event) => {
-    ev.preventDefault();
-    setBusy(true);
-    setAddError(null);
-    try {
-      const r = await api<AddMemberResponse>("POST", `/admin/sessions/${id}/members`, { phone: phone.trim() });
-      setAdding(false);
-      setPhone("");
-      setVolet({ phone: r.phone, password: r.password, message: message(r.password) });
-      members.reload();
-      sessions.reload();
-    } catch (e) {
-      setAddError(errText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const reset = (m: AdminMember) => {
-    setMenu(null);
-    void run(async () => {
-      const r = await api<ResetPasswordResponse>("POST", `/admin/users/${m.userId}/reset-password`);
-      setVolet({ phone: m.phone, password: r.password, message: message(r.password) });
-    });
-  };
-
-  /**
-   * Renvoyer l'invitation. Les mots de passe ne sont stockés que hachés : celui d'origine ne peut pas être relu.
-   * Parieur jamais connecté → nouveau mot de passe provisoire, joint au message. Sinon → lien seul (il garde le sien).
-   */
-  const resend = (m: AdminMember) => {
-    setMenu(null);
-    if (!m.neverLoggedIn) {
-      setVolet({
-        phone: m.phone,
-        message: message(undefined, true),
-        title: "Invitation à renvoyer",
-        note: "Ce parieur a déjà choisi son mot de passe : le message contient seulement le lien.",
-      });
-      return;
-    }
-    void run(async () => {
-      const r = await api<ResetPasswordResponse>("POST", `/admin/users/${m.userId}/reset-password`);
-      setVolet({
-        phone: m.phone,
-        password: r.password,
-        message: message(r.password),
-        title: "Invitation à renvoyer",
-        note: "Nouveau mot de passe provisoire : l'ancien ne fonctionne plus.",
-      });
-    });
-  };
-
   const openStart = (m: AdminMember) => {
     setMenu(null);
     setStartError(null);
@@ -129,13 +67,12 @@ export function SessionMembers({ id }: { id: number }) {
   const saveStart = async (ev: Event) => {
     ev.preventDefault();
     if (!startFor) return;
-    const raw = startPts.trim().replace(",", ".");
-    const value = raw === "" ? 0 : Number(raw);
-    if (!Number.isFinite(value)) return setStartError("Nombre invalide");
+    const value = parsePoints(startPts);
+    if (value === null) return setStartError("Nombre invalide");
     setBusy(true);
     setStartError(null);
     try {
-      await api("PATCH", `/admin/sessions/${id}/members/${startFor.userId}`, { initial_points: value });
+      await api("PATCH", `/admin/sessions/${id}/members/${startFor.userId}`, { initial_points: value ?? 0 });
       setStartFor(null);
       members.reload();
       showToast("Score de départ enregistré");
@@ -165,6 +102,23 @@ export function SessionMembers({ id }: { id: number }) {
     });
   };
 
+  const erase = () => {
+    const name = session?.name ?? "cette session";
+    if (
+      !confirm(
+        `Effacer « ${name} » ?\n\nSon classement, ses points, ses X2 et la liste de ses membres seront définitivement supprimés. ` +
+          "Les comptes et les pronos des joueurs restent.",
+      )
+    ) {
+      return;
+    }
+    void run(async () => {
+      await api("DELETE", `/admin/sessions/${id}`);
+      showToast("Session effacée");
+      navigate("/admin");
+    });
+  };
+
   const saveStake = () =>
     run(async () => {
       await api("PATCH", `/admin/sessions/${id}`, { stake: (stake ?? "").trim() });
@@ -183,9 +137,6 @@ export function SessionMembers({ id }: { id: number }) {
           {leagueName(session.competitionCode)} · J{session.startMatchday} → J{session.endMatchday} · {STATUS_LABEL[session.status]}
         </p>
       )}
-      <button type="button" class="btn secondary" onClick={copyLink} disabled={!session}>
-        🔗 Copier le lien d'invitation
-      </button>
       {error && <p class="form-error">{error}</p>}
       {members.loading && <p class="muted">Chargement…</p>}
       <ul class="plain-list admin-members">
@@ -204,8 +155,8 @@ export function SessionMembers({ id }: { id: number }) {
           </li>
         ))}
       </ul>
-      <button type="button" class="btn" disabled={!session} onClick={() => { setAddError(null); setAdding(true); }}>
-        + Ajouter un parieur
+      <button type="button" class="btn" disabled={!session} onClick={() => setAdding(true)}>
+        + Ajouter des parieurs
       </button>
 
       {session?.status === "upcoming" && (
@@ -220,29 +171,22 @@ export function SessionMembers({ id }: { id: number }) {
         </section>
       )}
       {session && session.status !== "closed" && (
-        <button type="button" class="btn danger" disabled={busy} onClick={close}>
+        <button type="button" class="btn secondary" disabled={busy} onClick={close}>
           Clôturer la session
+        </button>
+      )}
+      {session && (
+        <button type="button" class="btn danger" disabled={busy} onClick={erase}>
+          🗑 Effacer la session
         </button>
       )}
 
       <Sheet open={menu !== null} onClose={() => setMenu(null)}>
         {menu && (
           <ul class="sheet-list">
-            {!menu.leftAt && (
-              <li>
-                <button type="button" class="sheet-item" onClick={() => resend(menu)}>
-                  Renvoyer l'invitation
-                </button>
-              </li>
-            )}
             <li>
               <button type="button" class="sheet-item" onClick={() => openStart(menu)}>
                 Score de départ
-              </button>
-            </li>
-            <li>
-              <button type="button" class="sheet-item" onClick={() => reset(menu)}>
-                Réinitialiser le mot de passe
               </button>
             </li>
             {!menu.leftAt && (
@@ -255,19 +199,18 @@ export function SessionMembers({ id }: { id: number }) {
           </ul>
         )}
       </Sheet>
-      <Sheet open={adding} onClose={() => setAdding(false)}>
-        <form class="form" onSubmit={add}>
-          <h2>Ajouter un parieur</h2>
-          <label>
-            Numéro de téléphone
-            <input ref={phoneRef} type="tel" value={phone} onInput={(ev) => { setPhone((ev.target as HTMLInputElement).value); setAddError(null); }} />
-          </label>
-          {addError && <p class="form-error">{addError}</p>}
-          <button type="submit" class="btn" disabled={busy || phone.trim() === ""}>
-            Ajouter
-          </button>
-        </form>
-      </Sheet>
+      {adding && (
+        <AddPlayers
+          sessionId={id}
+          members={list}
+          onClose={() => setAdding(false)}
+          onAdded={() => {
+            setAdding(false);
+            members.reload();
+            sessions.reload();
+          }}
+        />
+      )}
       <Sheet open={startFor !== null} onClose={() => setStartFor(null)}>
         {startFor && (
           <form class="form" onSubmit={saveStart}>
@@ -296,7 +239,104 @@ export function SessionMembers({ id }: { id: number }) {
           </form>
         )}
       </Sheet>
-      <Volet data={volet} onClose={() => setVolet(null)} />
     </AdminLayout>
+  );
+}
+
+/** Choix de parieurs existants (comptes actifs pas encore membres), chacun avec des points de départ facultatifs. */
+function AddPlayers({
+  sessionId,
+  members,
+  onClose,
+  onAdded,
+}: {
+  sessionId: number;
+  members: AdminMember[];
+  onClose: () => void;
+  onAdded: () => void;
+}) {
+  const users = useAsync(() => api<AdminUser[]>("GET", "/admin/users"), []);
+  const [picked, setPicked] = useState<Map<number, string>>(new Map());
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inSession = new Set(members.filter((m) => !m.leftAt).map((m) => m.userId));
+  const candidates = (users.data ?? []).filter((u) => u.active && !inSession.has(u.id));
+
+  const toggle = (uid: number) => {
+    const next = new Map(picked);
+    if (next.has(uid)) next.delete(uid);
+    else next.set(uid, "");
+    setPicked(next);
+  };
+
+  const submit = async (ev: Event) => {
+    ev.preventDefault();
+    const entries = [...picked.entries()].map(([uid, raw]) => ({ uid, points: parsePoints(raw) }));
+    if (entries.some((e) => e.points === null)) return setError("Points de départ : nombre invalide");
+    setBusy(true);
+    setError(null);
+    let done = 0;
+    try {
+      for (const e of entries) {
+        await api("POST", `/admin/sessions/${sessionId}/members`, {
+          user_id: e.uid,
+          ...(e.points !== undefined ? { initial_points: e.points } : {}),
+        });
+        done++;
+      }
+      showToast(`${done} parieur${done > 1 ? "s" : ""} ajouté${done > 1 ? "s" : ""}`);
+      onAdded();
+    } catch (e) {
+      setError(`${errText(e)}${done > 0 ? ` (${done} déjà ajouté${done > 1 ? "s" : ""})` : ""}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const n = picked.size;
+  return (
+    <Sheet open onClose={onClose}>
+      <form class="form add-players" onSubmit={submit}>
+        <h2>Ajouter des parieurs</h2>
+        <p class="muted">Points de départ : pour une reprise d'un autre site (vide = 0).</p>
+        {users.loading && <p class="muted">Chargement…</p>}
+        {users.data && candidates.length === 0 && <p class="muted">Tous les parieurs actifs sont déjà dans la session.</p>}
+        <ul class="plain-list">
+          {candidates.map((u) => {
+            const on = picked.has(u.id);
+            const label = u.pseudo ?? `— ${maskPhone(u.phone)}`;
+            return (
+              <li key={u.id} class={`add-player${on ? " on" : ""}`}>
+                <label class="add-player-pick">
+                  <input type="checkbox" checked={on} onChange={() => toggle(u.id)} />
+                  <span class="ellipsis">{label}</span>
+                </label>
+                <input
+                  class="add-player-pts"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="pts"
+                  aria-label={`Points de départ ${label}`}
+                  disabled={!on}
+                  value={picked.get(u.id) ?? ""}
+                  onInput={(ev) => {
+                    const next = new Map(picked);
+                    next.set(u.id, (ev.target as HTMLInputElement).value);
+                    setPicked(next);
+                  }}
+                />
+              </li>
+            );
+          })}
+        </ul>
+        {error && <p class="form-error">{error}</p>}
+        <button type="submit" class="btn" disabled={busy || n === 0}>
+          {n === 0 ? "Ajouter" : `Ajouter ${n} parieur${n > 1 ? "s" : ""}`}
+        </button>
+        <button type="button" class="btn secondary" onClick={() => navigate("/admin/users")}>
+          + Nouveau parieur…
+        </button>
+      </form>
+    </Sheet>
   );
 }

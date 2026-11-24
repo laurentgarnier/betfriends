@@ -171,7 +171,9 @@ describe("admin", () => {
     const users = await json(await api("/admin/users", {}, admin));
     expect(users.map((u: { phone: string }) => u.phone)).toEqual(["+33600000001", "+33611111111", "+33622222222"]);
     expect(users[0]).toMatchObject({ role: "admin", active: true, mustChangePassword: false, sessionCount: 0 });
-    expect(users[1]).toEqual({ id: a.userId, phone: "+33611111111", pseudo: null, role: "player", active: true, mustChangePassword: true, sessionCount: 2 });
+    expect(users[1]).toMatchObject({ id: a.userId, phone: "+33611111111", pseudo: null, role: "player", active: true, mustChangePassword: true, sessionCount: 2 });
+    expect(users[1].canInvite).toBe(true);
+    expect(users[1].sessions.length).toBeGreaterThan(0);
     expect(users[2]).toMatchObject({ id: b.userId, pseudo: "bob", mustChangePassword: false, sessionCount: 0 });
 
     const player = await loginAs("+33622222222", b.password);

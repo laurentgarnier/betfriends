@@ -138,40 +138,7 @@ function members(extra: any[] = []) {
     ]);
 }
 
-it("ajout d'un parieur : volet avec mot de passe et message ; copier", async () => {
-  members();
-  handlers["POST /admin/sessions/5/members"] = () => json(201, { userId: 8, phone: "+33699999999", created: true, password: "Abc123" });
-  const writeText = vi.fn(async (_t: string) => {});
-  vi.stubGlobal("navigator", { clipboard: { writeText } });
-  open("#/admin/sessions/5");
-  await screen.findByText("Zed");
-  expect(screen.getByText("jamais connecté")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "+ Ajouter un parieur" }));
-  fireEvent.input(await screen.findByLabelText("Numéro de téléphone"), { target: { value: "0699999999" } });
-  fireEvent.click(screen.getByRole("button", { name: "Ajouter" }));
-  await screen.findByText("Abc123");
-  expect(calls.find((c) => c.key === "POST /admin/sessions/5/members")?.body).toEqual({ phone: "0699999999" });
-  expect(screen.getByText(/Rejoins « Les potes » sur BetFriends/)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Partager" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "📋 Copier le message" }));
-  await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-  const text = writeText.mock.calls[0][0];
-  expect(text).toContain("mot de passe : Abc123");
-  expect(text).toContain("#/join/code42");
-  await screen.findByText("Message copié");
-});
 
-it("compte existant : volet sans mot de passe", async () => {
-  members();
-  handlers["POST /admin/sessions/5/members"] = () => json(200, { userId: 8, phone: "+33699999999", created: false });
-  open("#/admin/sessions/5");
-  await screen.findByText("Zed");
-  fireEvent.click(screen.getByRole("button", { name: "+ Ajouter un parieur" }));
-  fireEvent.input(await screen.findByLabelText("Numéro de téléphone"), { target: { value: "0699999999" } });
-  fireEvent.click(screen.getByRole("button", { name: "Ajouter" }));
-  const msg = await screen.findByText(/Rejoins « Les potes »/);
-  expect(msg.textContent).not.toContain("mot de passe");
-});
 
 it("clôture refusée : matches_live", async () => {
   members();
@@ -183,42 +150,8 @@ it("clôture refusée : matches_live", async () => {
   await screen.findByText("Un match est en cours, réessaie après le coup de sifflet final");
 });
 
-it("réinitialiser le mot de passe d'un parieur ouvre le volet", async () => {
-  members();
-  handlers["POST /admin/users/2/reset-password"] = () => json(200, { password: "NewPw1" });
-  open("#/admin/sessions/5");
-  await screen.findByText("Zed");
-  fireEvent.click(screen.getAllByRole("button", { name: "Actions" })[0]);
-  fireEvent.click(await screen.findByRole("button", { name: "Réinitialiser le mot de passe" }));
-  await screen.findByText("NewPw1");
-});
 
-it("renvoyer l'invitation à un parieur jamais connecté : nouveau mot de passe dans le message", async () => {
-  members();
-  handlers["POST /admin/users/3/reset-password"] = () => json(200, { password: "Prov42" });
-  open("#/admin/sessions/5");
-  await screen.findByText("Zed");
-  fireEvent.click(screen.getAllByRole("button", { name: "Actions" })[1]);
-  fireEvent.click(await screen.findByRole("button", { name: "Renvoyer l'invitation" }));
-  await screen.findByText("Prov42");
-  expect(screen.getByText("Invitation à renvoyer")).toBeTruthy();
-  const msg = document.querySelector(".volet-msg")!.textContent!;
-  expect(msg).toContain("#/join/");
-  expect(msg).toContain("mot de passe : Prov42");
-});
 
-it("renvoyer l'invitation à un parieur déjà connecté : lien seul, mot de passe inchangé", async () => {
-  members();
-  open("#/admin/sessions/5");
-  await screen.findByText("Zed");
-  fireEvent.click(screen.getAllByRole("button", { name: "Actions" })[0]);
-  fireEvent.click(await screen.findByRole("button", { name: "Renvoyer l'invitation" }));
-  await screen.findByText("Invitation à renvoyer");
-  const msg = document.querySelector(".volet-msg")!.textContent!;
-  expect(msg).toContain("#/join/");
-  expect(msg).toContain("mot de passe habituel");
-  expect(calls.some((c) => c.key.includes("reset-password"))).toBe(false);
-});
 
 it("score de départ : saisi avec une virgule, envoyé en nombre, affiché sur la carte", async () => {
   members();
@@ -240,15 +173,6 @@ it("score de départ : saisi avec une virgule, envoyé en nombre, affiché sur l
   expect(saved).toBe(152.5);
 });
 
-it("désactivation de soi-même refusée", async () => {
-  handlers["GET /admin/users"] = () =>
-    json(200, [{ id: 1, phone: "+33612345678", pseudo: "Boss", role: "admin", active: true, mustChangePassword: false, sessionCount: 1 }]);
-  handlers["PATCH /admin/users/1"] = () => json(409, { error: { code: "self_deactivation", message: "x" } });
-  open("#/admin/users");
-  await screen.findByText("Boss");
-  fireEvent.click(screen.getByRole("button", { name: "Désactiver" }));
-  await screen.findByText("Tu ne peux pas te désactiver toi-même");
-});
 
 it("demandes : réinitialiser ouvre le volet", async () => {
   handlers["GET /admin/reset-requests"] = () =>
@@ -260,52 +184,151 @@ it("demandes : réinitialiser ouvre le volet", async () => {
   await screen.findByText("Rst77");
 });
 
-it("ajout : une erreur s'affiche dans le volet resté ouvert", async () => {
-  members();
-  handlers["POST /admin/sessions/5/members"] = () => json(400, { error: { code: "invalid_phone", message: "Numéro invalide" } });
-  open("#/admin/sessions/5");
-  await screen.findByText("Zed");
-  fireEvent.click(screen.getByRole("button", { name: "+ Ajouter un parieur" }));
-  fireEvent.input(await screen.findByLabelText("Numéro de téléphone"), { target: { value: "12" } });
-  fireEvent.click(screen.getByRole("button", { name: "Ajouter" }));
-  const err = await screen.findByText("Numéro invalide");
-  expect(err.closest('[role="dialog"]')).toBeTruthy();
-  expect(screen.getByLabelText("Numéro de téléphone")).toBeTruthy();
-});
+const USERS = [
+  { id: 1, phone: "+33612345678", pseudo: "Boss", role: "admin", active: true, mustChangePassword: false, sessionCount: 1, sessions: [{ id: 5, name: "Les potes" }], canInvite: false },
+  { id: 2, phone: "+33611111111", pseudo: "Zed", role: "player", active: true, mustChangePassword: false, sessionCount: 1, sessions: [{ id: 5, name: "Les potes" }], canInvite: false },
+  { id: 3, phone: "+33622222222", pseudo: null, role: "player", active: true, mustChangePassword: true, sessionCount: 1, sessions: [{ id: 5, name: "Les potes" }], canInvite: true },
+  { id: 7, phone: "+33677777777", pseudo: "Léa", role: "player", active: true, mustChangePassword: false, sessionCount: 0, sessions: [], canInvite: false },
+  { id: 8, phone: "+33688888888", pseudo: null, role: "player", active: true, mustChangePassword: true, sessionCount: 0, sessions: [], canInvite: true },
+  { id: 9, phone: "+33699999999", pseudo: "Ancien", role: "player", active: false, mustChangePassword: false, sessionCount: 0, sessions: [], canInvite: false },
+];
 
-it("le volet d'ajout place le curseur dans le numéro de téléphone", async () => {
-  members();
-  open("#/admin/sessions/5");
-  await screen.findByText("Zed");
-  fireEvent.click(screen.getByRole("button", { name: "+ Ajouter un parieur" }));
+it("Parieurs : création d'un compte, volet avec le mot de passe provisoire et le message d'invitation", async () => {
+  handlers["GET /admin/users"] = () => json(200, USERS);
+  handlers["POST /admin/users"] = () => json(201, { user: { id: 10, phone: "+33600000010" }, password: "K7PM-RX2Q" });
+  open("#/admin/users");
+  fireEvent.click(await screen.findByRole("button", { name: "+ Nouveau parieur" }));
   const input = await screen.findByLabelText("Numéro de téléphone");
   await waitFor(() => expect(document.activeElement).toBe(input));
+  fireEvent.input(input, { target: { value: "0600000010" } });
+  fireEvent.click(screen.getByRole("button", { name: "Créer le compte" }));
+  await screen.findByText("K7PM-RX2Q");
+  expect(calls.find((c) => c.key === "POST /admin/users")?.body).toEqual({ phone: "0600000010" });
+  expect(screen.getByText("Parieur créé")).toBeTruthy();
+  const msg = document.querySelector(".volet-msg")!.textContent!;
+  expect(msg).toContain("Tu es invité sur BetFriends");
+  expect(msg).toContain("mot de passe : K7PM-RX2Q");
+  expect(msg).not.toContain("#/join/");
 });
 
-it("volet avec mot de passe : toucher le fond ne le ferme pas, seul « Fermer » le ferme", async () => {
-  members();
-  handlers["POST /admin/sessions/5/members"] = () => json(201, { userId: 8, phone: "+33699999999", created: true, password: "Abc123" });
-  open("#/admin/sessions/5");
+it("Parieurs : une erreur de création reste dans le volet", async () => {
+  handlers["GET /admin/users"] = () => json(200, USERS);
+  handlers["POST /admin/users"] = () => json(409, { error: { code: "phone_taken", message: "Ce numéro existe déjà" } });
+  open("#/admin/users");
+  fireEvent.click(await screen.findByRole("button", { name: "+ Nouveau parieur" }));
+  fireEvent.input(await screen.findByLabelText("Numéro de téléphone"), { target: { value: "0611111111" } });
+  fireEvent.click(screen.getByRole("button", { name: "Créer le compte" }));
+  const err = await screen.findByText("Ce numéro existe déjà");
+  expect(err.closest('[role="dialog"]')).toBeTruthy();
+});
+
+it("Parieurs : envoyer l'invitation reprend le même mot de passe provisoire et les sessions ; copier", async () => {
+  handlers["GET /admin/users"] = () => json(200, USERS);
+  handlers["GET /admin/users/3/invite"] = () =>
+    json(200, { phone: "+33622222222", password: "Prov42", sessions: [{ name: "Les potes", competitionCode: "FL1" }] });
+  const writeText = vi.fn(async (_t: string) => {});
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  open("#/admin/users");
   await screen.findByText("Zed");
-  fireEvent.click(screen.getByRole("button", { name: "+ Ajouter un parieur" }));
-  fireEvent.input(await screen.findByLabelText("Numéro de téléphone"), { target: { value: "0699999999" } });
-  fireEvent.click(screen.getByRole("button", { name: "Ajouter" }));
-  const pw = await screen.findByText("Abc123");
+  fireEvent.click(screen.getByRole("button", { name: "Actions +33622222222" }));
+  fireEvent.click(await screen.findByRole("button", { name: "📨 Envoyer l'invitation" }));
+  const pw = await screen.findByText("Prov42");
+  expect(calls.some((c) => c.key.includes("reset-password"))).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "📋 Copier le message" }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+  const text = writeText.mock.calls[0][0];
+  expect(text).toContain("mot de passe : Prov42");
+  expect(text).toContain("Tes sessions : Les potes.");
+  // mot de passe affiché : toucher le fond ne ferme pas, seul « Fermer » ferme
   fireEvent.click(pw.closest(".sheet-backdrop")!);
-  expect(screen.getByText("Abc123")).toBeTruthy();
+  expect(screen.getByText("Prov42")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
-  await waitFor(() => expect(screen.queryByText("Abc123")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Prov42")).toBeNull());
 });
 
-it("volet sans mot de passe : toucher le fond le ferme", async () => {
+it("Parieurs : invitation indisponible quand le mot de passe a été personnalisé", async () => {
+  handlers["GET /admin/users"] = () => json(200, USERS);
+  open("#/admin/users");
+  await screen.findByText("Zed");
+  fireEvent.click(screen.getByRole("button", { name: "Actions Zed" }));
+  const btn = (await screen.findByRole("button", { name: "📨 Envoyer l'invitation" })) as HTMLButtonElement;
+  expect(btn.disabled).toBe(true);
+  expect(screen.getByText(/Mot de passe déjà personnalisé : réinitialise-le/)).toBeTruthy();
+});
+
+it("Parieurs : réinitialiser le mot de passe, après confirmation, ouvre le volet d'invitation", async () => {
+  handlers["GET /admin/users"] = () => json(200, USERS);
+  handlers["POST /admin/users/2/reset-password"] = () => json(200, { password: "NewPw1" });
+  vi.stubGlobal("confirm", () => true);
+  open("#/admin/users");
+  await screen.findByText("Zed");
+  fireEvent.click(screen.getByRole("button", { name: "Actions Zed" }));
+  fireEvent.click(await screen.findByRole("button", { name: "🔑 Réinitialiser le mot de passe" }));
+  await screen.findByText("NewPw1");
+  expect(document.querySelector(".volet-msg")!.textContent).toContain("Tes sessions : Les potes.");
+});
+
+it("Parieurs : désactivation de soi-même refusée", async () => {
+  handlers["GET /admin/users"] = () => json(200, USERS);
+  handlers["PATCH /admin/users/1"] = () => json(409, { error: { code: "self_deactivation", message: "x" } });
+  open("#/admin/users");
+  await screen.findByText("Boss");
+  fireEvent.click(screen.getByRole("button", { name: "Actions Boss" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Désactiver le compte" }));
+  await screen.findByText("Tu ne peux pas te désactiver toi-même");
+});
+
+it("Session : ajouter des parieurs existants, avec points de départ facultatifs", async () => {
   members();
-  handlers["POST /admin/sessions/5/members"] = () => json(200, { userId: 8, phone: "+33699999999", created: false });
+  handlers["GET /admin/users"] = () => json(200, USERS);
+  handlers["POST /admin/sessions/5/members"] = (b) => json(200, { userId: b.user_id, phone: "x", created: false });
   open("#/admin/sessions/5");
   await screen.findByText("Zed");
-  fireEvent.click(screen.getByRole("button", { name: "+ Ajouter un parieur" }));
-  fireEvent.input(await screen.findByLabelText("Numéro de téléphone"), { target: { value: "0699999999" } });
-  fireEvent.click(screen.getByRole("button", { name: "Ajouter" }));
-  const msg = await screen.findByText(/Rejoins « Les potes »/);
-  fireEvent.click(msg.closest(".sheet-backdrop")!);
-  await waitFor(() => expect(screen.queryByText(/Rejoins « Les potes »/)).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "+ Ajouter des parieurs" }));
+  // proposés : comptes actifs pas encore membres (ni Zed ni le n° 3, ni le compte désactivé)
+  await screen.findByText("Léa");
+  expect(screen.getAllByRole("checkbox")).toHaveLength(3); // Boss, Léa, n° 8
+  expect(screen.queryByText("Ancien")).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Léa" }));
+  fireEvent.input(screen.getByLabelText("Points de départ Léa"), { target: { value: "152,5" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: /06 •• •• 88|88$/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Ajouter 2 parieurs" }));
+  await waitFor(() => expect(calls.filter((c) => c.key === "POST /admin/sessions/5/members")).toHaveLength(2));
+  expect(calls.filter((c) => c.key === "POST /admin/sessions/5/members").map((c) => c.body)).toEqual([
+    { user_id: 7, initial_points: 152.5 },
+    { user_id: 8 },
+  ]);
+  await waitFor(() => expect(screen.queryByText("Ajouter des parieurs", { selector: "h2" })).toBeNull());
+});
+
+it("Session : le menu d'un membre ne garde que le score de départ et le retrait", async () => {
+  members();
+  open("#/admin/sessions/5");
+  await screen.findByText("Zed");
+  fireEvent.click(screen.getAllByRole("button", { name: "Actions" })[0]);
+  await screen.findByRole("button", { name: "Score de départ" });
+  expect(screen.getByRole("button", { name: "Retirer de la session" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Réinitialiser|Renvoyer/ })).toBeNull();
+});
+
+it("Session : effacer après l'avertissement ramène à l'accueil admin", async () => {
+  members();
+  handlers["DELETE /admin/sessions/5"] = () => new Response(null, { status: 204 });
+  const confirmFn = vi.fn(() => true);
+  vi.stubGlobal("confirm", confirmFn);
+  open("#/admin/sessions/5");
+  await screen.findByText("Zed");
+  fireEvent.click(screen.getByRole("button", { name: "🗑 Effacer la session" }));
+  await waitFor(() => expect(location.hash).toBe("#/admin"));
+  expect(String(confirmFn.mock.calls[0]![0])).toContain("Effacer « Les potes »");
+  expect(calls.some((c) => c.key === "DELETE /admin/sessions/5")).toBe(true);
+});
+
+it("Session : effacement annulé, rien n'est envoyé", async () => {
+  members();
+  vi.stubGlobal("confirm", () => false);
+  open("#/admin/sessions/5");
+  await screen.findByText("Zed");
+  fireEvent.click(screen.getByRole("button", { name: "🗑 Effacer la session" }));
+  expect(calls.some((c) => c.key === "DELETE /admin/sessions/5")).toBe(false);
 });

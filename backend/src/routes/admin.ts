@@ -3,6 +3,7 @@ import type { AuthUser, Env } from "../env";
 import { isLeague } from "../domain/competitions";
 import { hashPassword, newToken, tempPassword } from "../lib/crypto";
 import { ApiError } from "../lib/http";
+import { open as openSecret, seal } from "../lib/secretBox";
 import { normalizePhone } from "../lib/phone";
 import { requireAdmin } from "../middleware/auth";
 import { closeSession, recomputeMatch } from "../services/points";
@@ -48,14 +49,15 @@ function paramId(v: string): number {
   return n;
 }
 
-async function insertUser(db: D1Database, phone: string, password: string): Promise<number> {
+async function insertUser(db: D1Database, phone: string, password: string, secret: string | undefined): Promise<number> {
   const h = await hashPassword(password);
   try {
     const r = await db
       .prepare(
-        "INSERT INTO users (phone, password_hash, password_salt, must_change_password, role, created_at) VALUES (?, ?, ?, 1, 'player', ?)",
+        `INSERT INTO users (phone, password_hash, password_salt, must_change_password, role, created_at, temp_password_enc)
+         VALUES (?, ?, ?, 1, 'player', ?, ?)`,
       )
-      .bind(phone, h, h.split("$")[2], now())
+      .bind(phone, h, h.split("$")[2], now(), await seal(secret, password))
       .run();
     return r.meta.last_row_id as number;
   } catch (e) {
@@ -68,7 +70,7 @@ adminRoutes.post("/users", async (c) => {
   const body = await readJson(c.req.raw);
   const phone = parsePhone(body.phone);
   const password = parsePassword(body.password) ?? tempPassword();
-  const id = await insertUser(c.env.DB, phone, password);
+  const id = await insertUser(c.env.DB, phone, password, c.env.BOOTSTRAP_SECRET);
   return c.json({ user: { id, phone }, password }, 201);
 });
 
@@ -82,9 +84,10 @@ adminRoutes.post("/users/:id/reset-password", async (c) => {
   await db.batch([
     db
       .prepare(
-        "UPDATE users SET password_hash = ?, password_salt = ?, must_change_password = 1, failed_logins = 0, locked_until = NULL WHERE id = ?",
+        `UPDATE users SET password_hash = ?, password_salt = ?, must_change_password = 1, failed_logins = 0, locked_until = NULL,
+                temp_password_enc = ? WHERE id = ?`,
       )
-      .bind(h, h.split("$")[2], id),
+      .bind(h, h.split("$")[2], await seal(c.env.BOOTSTRAP_SECRET, password), id),
     db.prepare("DELETE FROM auth_tokens WHERE user_id = ?").bind(id),
     db.prepare("UPDATE reset_requests SET handled_at = ? WHERE user_id = ? AND handled_at IS NULL").bind(now(), id),
   ]);
@@ -114,11 +117,36 @@ adminRoutes.patch("/users/:id", async (c) => {
 });
 
 adminRoutes.get("/users", async (c) => {
-  const rows = await c.env.DB.prepare(
-    `SELECT u.id, u.phone, u.pseudo, u.role, u.active, u.must_change_password,
-            (SELECT COUNT(*) FROM session_members sm WHERE sm.user_id = u.id AND sm.left_at IS NULL) AS session_count
-       FROM users u ORDER BY u.id`,
-  ).all<{ id: number; phone: string; pseudo: string | null; role: string; active: number; must_change_password: number; session_count: number }>();
+  const db = c.env.DB;
+  const rows = await db
+    .prepare(
+      `SELECT u.id, u.phone, u.pseudo, u.role, u.active, u.must_change_password, u.temp_password_enc IS NOT NULL AS has_temp,
+              (SELECT COUNT(*) FROM session_members sm WHERE sm.user_id = u.id AND sm.left_at IS NULL) AS session_count
+         FROM users u ORDER BY u.id`,
+    )
+    .all<{
+      id: number;
+      phone: string;
+      pseudo: string | null;
+      role: string;
+      active: number;
+      must_change_password: number;
+      has_temp: number;
+      session_count: number;
+    }>();
+  // sessions en cours de chaque parieur (membre actif d'une session non clôturée)
+  const links = await db
+    .prepare(
+      `SELECT sm.user_id, s.id, s.name FROM session_members sm JOIN sessions s ON s.id = sm.session_id
+        WHERE sm.left_at IS NULL AND s.closed_at IS NULL ORDER BY s.id`,
+    )
+    .all<{ user_id: number; id: number; name: string }>();
+  const byUser = new Map<number, { id: number; name: string }[]>();
+  for (const l of links.results) {
+    const list = byUser.get(l.user_id) ?? [];
+    list.push({ id: l.id, name: l.name });
+    byUser.set(l.user_id, list);
+  }
   return c.json(
     rows.results.map((u) => ({
       id: u.id,
@@ -128,8 +156,44 @@ adminRoutes.get("/users", async (c) => {
       active: u.active === 1,
       mustChangePassword: u.must_change_password === 1,
       sessionCount: u.session_count,
+      sessions: byUser.get(u.id) ?? [],
+      // invitation (avec le même mot de passe provisoire) possible tant que le joueur ne l'a pas changé
+      canInvite: u.must_change_password === 1 && u.has_temp === 1,
     })),
   );
+});
+
+/**
+ * Invitation d'un parieur : son numéro, son mot de passe provisoire (le même qu'à la création ou à la dernière
+ * réinitialisation) et ses sessions en cours. 409 s'il a déjà choisi son mot de passe : réinitialiser d'abord.
+ */
+adminRoutes.get("/users/:id/invite", async (c) => {
+  const id = paramId(c.req.param("id"));
+  const db = c.env.DB;
+  const u = await db
+    .prepare("SELECT phone, must_change_password, temp_password_enc FROM users WHERE id = ?")
+    .bind(id)
+    .first<{ phone: string; must_change_password: number; temp_password_enc: string | null }>();
+  if (!u) throw new ApiError(404, "not_found", "Utilisateur inconnu");
+  if (u.must_change_password !== 1) {
+    throw new ApiError(409, "password_changed", "Mot de passe déjà personnalisé : réinitialise-le pour renvoyer une invitation");
+  }
+  const password = await openSecret(c.env.BOOTSTRAP_SECRET, u.temp_password_enc);
+  if (!password) {
+    throw new ApiError(409, "no_temp_password", "Mot de passe provisoire non conservé : réinitialise-le pour renvoyer une invitation");
+  }
+  const sessions = await db
+    .prepare(
+      `SELECT s.name, s.competition_code FROM session_members sm JOIN sessions s ON s.id = sm.session_id
+        WHERE sm.user_id = ? AND sm.left_at IS NULL AND s.closed_at IS NULL ORDER BY s.id`,
+    )
+    .bind(id)
+    .all<{ name: string; competition_code: string }>();
+  return c.json({
+    phone: u.phone,
+    password,
+    sessions: sessions.results.map((r) => ({ name: r.name, competitionCode: r.competition_code })),
+  });
 });
 
 adminRoutes.get("/reset-requests", async (c) => {
@@ -254,17 +318,36 @@ adminRoutes.patch("/sessions/:id", async (c) => {
   return c.json({ session: sessionJson(u, await sessionStatus(db, u)) });
 });
 
+/**
+ * Ajoute un parieur à la session : par son compte (user_id, cas normal) ou par numéro (crée le compte au
+ * besoin). initial_points (facultatif) : score de départ, pour une reprise d'un autre site.
+ */
 adminRoutes.post("/sessions/:id/members", async (c) => {
   const id = paramId(c.req.param("id"));
   const body = await readJson(c.req.raw);
-  const phone = parsePhone(body.phone);
   const db = c.env.DB;
   await loadSession(db, id);
-  let user = await db.prepare("SELECT id FROM users WHERE phone = ?").bind(phone).first<{ id: number }>();
+  const initialPoints = body.initial_points === undefined ? undefined : parseInitialPoints(body.initial_points);
+  let user: { id: number } | null;
+  let phone: string;
   let password: string | undefined;
-  if (!user) {
-    password = tempPassword();
-    user = { id: await insertUser(db, phone, password) };
+  if (body.user_id !== undefined) {
+    if (typeof body.user_id !== "number" || !Number.isInteger(body.user_id)) throw bad("invalid_user", "Parieur invalide");
+    const u = await db
+      .prepare("SELECT id, phone, active FROM users WHERE id = ?")
+      .bind(body.user_id)
+      .first<{ id: number; phone: string; active: number }>();
+    if (!u) throw new ApiError(404, "not_found", "Utilisateur inconnu");
+    if (u.active !== 1) throw new ApiError(409, "user_inactive", "Compte désactivé : réactive-le d'abord");
+    user = { id: u.id };
+    phone = u.phone;
+  } else {
+    phone = parsePhone(body.phone);
+    user = await db.prepare("SELECT id FROM users WHERE phone = ?").bind(phone).first<{ id: number }>();
+    if (!user) {
+      password = tempPassword();
+      user = { id: await insertUser(db, phone, password, c.env.BOOTSTRAP_SECRET) };
+    }
   }
   const m = await db
     .prepare("SELECT left_at FROM session_members WHERE session_id = ? AND user_id = ?")
@@ -284,7 +367,31 @@ adminRoutes.post("/sessions/:id/members", async (c) => {
       .bind(now(), id, user.id)
       .run();
   }
+  if (initialPoints !== undefined) {
+    await db
+      .prepare("UPDATE session_members SET initial_points = ? WHERE session_id = ? AND user_id = ?")
+      .bind(initialPoints, id, user.id)
+      .run();
+  }
   return c.json({ userId: user.id, phone, created: password !== undefined, ...(password ? { password } : {}) }, status);
+});
+
+/**
+ * Efface définitivement une session : membres, points, X2, matchs exclus. Les comptes et les pronos restent
+ * (un prono vaut pour toutes les sessions qui partagent le match).
+ */
+adminRoutes.delete("/sessions/:id", async (c) => {
+  const id = paramId(c.req.param("id"));
+  const db = c.env.DB;
+  await loadSession(db, id);
+  await db.batch([
+    db.prepare("DELETE FROM match_points WHERE session_id = ?").bind(id),
+    db.prepare("DELETE FROM x2_uses WHERE session_id = ?").bind(id),
+    db.prepare("DELETE FROM session_excluded_matches WHERE session_id = ?").bind(id),
+    db.prepare("DELETE FROM session_members WHERE session_id = ?").bind(id),
+    db.prepare("DELETE FROM sessions WHERE id = ?").bind(id),
+  ]);
+  return c.body(null, 204);
 });
 
 adminRoutes.post("/sessions/:id/close", async (c) => {
@@ -356,15 +463,18 @@ adminRoutes.patch("/matches/:id", async (c) => {
 });
 
 /** Score de départ d'un membre (reprise d'un autre site) : nombre fini, ±100 000, arrondi au centième. */
+function parseInitialPoints(v: unknown): number {
+  if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > 100_000) {
+    throw bad("invalid_initial_points", "Score de départ invalide");
+  }
+  return Math.round(v * 100) / 100;
+}
+
 adminRoutes.patch("/sessions/:id/members/:userId", async (c) => {
   const id = paramId(c.req.param("id"));
   const userId = paramId(c.req.param("userId"));
   const body = await readJson(c.req.raw);
-  const v = body.initial_points;
-  if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > 100_000) {
-    throw bad("invalid_initial_points", "Score de départ invalide");
-  }
-  const points = Math.round(v * 100) / 100;
+  const points = parseInitialPoints(body.initial_points);
   const r = await c.env.DB.prepare("UPDATE session_members SET initial_points = ? WHERE session_id = ? AND user_id = ?")
     .bind(points, id, userId)
     .run();

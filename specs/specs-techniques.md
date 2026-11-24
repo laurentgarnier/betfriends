@@ -351,6 +351,10 @@ CREATE TABLE sync_log (
   ok INTEGER NOT NULL, detail TEXT
 );
 
+-- Migration 0007 : mot de passe provisoire conservé chiffré (AES-GCM 256, clé dérivée par HKDF-SHA-256 de BOOTSTRAP_SECRET),
+-- pour renvoyer la même invitation ; écrit à la création et à la réinitialisation, effacé quand le joueur choisit le sien.
+ALTER TABLE users ADD COLUMN temp_password_enc TEXT;
+
 -- Migration 0006 : rappels par notification (Web Push), un abonnement par appareil.
 -- L'endpoint (URL d'envoi, secrète) identifie aussi l'appareil quand il demande le texte du rappel.
 CREATE TABLE push_subscriptions (
@@ -488,13 +492,15 @@ Base : `https://betfriends-api.<compte>.workers.dev`. JSON en entrée et en sort
 | `POST /admin/users` | admin | `{phone, password?}` → crée (mot de passe généré si absent, renvoyé **une seule fois**). |
 | `POST /admin/users/{id}/reset-password` | admin | Nouveau mot de passe provisoire (renvoyé une fois), révoque les jetons, clôt les demandes. |
 | `PATCH /admin/users/{id}` | admin | Activer / désactiver (désactiver = `left_at = now` dans toutes ses sessions + révocation des jetons). Se désactiver soi-même → `409 self_deactivation`. |
-| `GET /admin/users` | admin | Liste des comptes : `[{id, phone, pseudo, role, active, mustChangePassword, sessionCount}]` (`sessionCount` = sessions dont il est membre actif, `left_at` nul). |
+| `GET /admin/users` | admin | Liste des comptes : `[{id, phone, pseudo, role, active, mustChangePassword, sessionCount}]` (`sessionCount` = sessions dont il est membre actif, `left_at` nul). Plus `sessions` (sessions en cours : `{id, name}`) et `canInvite` (mot de passe provisoire conservé et pas encore changé). |
+| `GET /admin/users/{id}/invite` | admin | `{phone, password, sessions:[{name, competitionCode}]}` : le **même** mot de passe provisoire (déchiffré) pour renvoyer l'invitation. 409 `password_changed` si le joueur a choisi le sien, 409 `no_temp_password` s'il n'a pas été conservé. |
 | `GET /admin/reset-requests` | admin | Demandes en attente. |
 | `GET /admin/sessions` | admin | Liste des sessions : `[{id, name, competitionCode, season, startMatchday, endMatchday, stake, x2PerPlayer, status, memberCount, inviteCode}]` (`status` : `upcoming` / `running` / `closed` ; `memberCount` = membres actifs). |
 | `GET /admin/sessions/{id}/members` | admin | Membres (partis compris) : `[{userId, phone, pseudo, joinedAt, leftAt, neverLoggedIn}]` (`neverLoggedIn` = `must_change_password = 1`). |
 | `POST /admin/sessions` · `PATCH /admin/sessions/{id}` | admin | Création / modification (enjeu modifiable avant le début). Active la synchro de la compétition. |
 | `POST /admin/sessions/{id}/close` | admin | Clôture manuelle (matchs reportés non joués = annulés pour la session). |
-| `POST /admin/sessions/{id}/members` · `DELETE …/members/{user_id}` | admin | Ajout / retrait (retrait = `left_at = now`). Réintégration d'un membre retiré : `joined_at = now`, `left_at = NULL`. |
+| `POST /admin/sessions/{id}/members` · `DELETE …/members/{user_id}` | admin | Ajout `{ user_id, initial_points? }` (compte existant et actif, sinon 404 / 409 `user_inactive`) — ou `{ phone }` (crée le compte au besoin) ; retrait = `left_at = now`. Réintégration d'un membre retiré : `joined_at = now`, `left_at = NULL`. |
+| `DELETE /admin/sessions/{id}` | admin | Efface la session : `match_points`, `x2_uses`, `session_excluded_matches`, `session_members`, `sessions` (un seul lot). Comptes et pronos conservés. |
 | `PATCH /admin/matches/{id}` | admin | `{homeScore?, awayScore?, status?, odds?: {home, draw, away}}` → `score_source = 'admin'` (score / statut) et/ou `odds_source = 'admin'` (cotes), puis recalcul (§5). Aucun de ces champs → `400 empty_patch`. |
 | `GET /admin/teams/mapping` · `PATCH /admin/teams/{id}` | admin | Nom affiché (`display_name`, 30 car. max, vide → nom court) et correspondances SportAPI / Odds API. Les API publiques renvoient `shortName = COALESCE(display_name, short_name)`. |
 | `PATCH /admin/sessions/{id}/members/{userId}` | admin | `{ initial_points }` : score de départ (nombre, ±100 000, arrondi au centième). |

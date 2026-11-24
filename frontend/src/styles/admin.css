@@ -179,3 +179,43 @@
   justify-content: space-between;
   gap: 8px;
 }
+/* Parieurs : aide sous une action indisponible */
+.sheet-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sheet-hint {
+  margin: 4px 4px 0;
+  font-size: 0.8rem;
+}
+/* Session : ajout de parieurs existants */
+.add-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.add-player.on {
+  border-color: var(--accent);
+}
+.add-player-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-direction: row !important;
+}
+.add-player-pick input {
+  width: 20px;
+  height: 20px;
+  padding: 0 !important;
+  accent-color: var(--accent);
+}
+.add-player-pts {
+  flex: none;
+  width: 72px !important;
+  text-align: right;
+}

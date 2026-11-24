@@ -22,3 +22,21 @@ export function inviteMessage(o: {
 export function resetMessage(password: string): string {
   return `Ton nouveau mot de passe BetFriends : ${password} (à changer à la connexion).`;
 }
+
+/** Adresse de l'appli (connexion), à envoyer aux parieurs. */
+export function appLink(): string {
+  return location.origin + import.meta.env.BASE_URL;
+}
+
+/**
+ * Invitation d'un compte : lien de l'appli, mot de passe provisoire et sessions auxquelles il est affecté
+ * (il les retrouve une fois connecté).
+ */
+export function accountInviteMessage(o: { password: string; sessions: { name: string }[] }): string {
+  const lines = [
+    `Tu es invité sur BetFriends 👉 ${appLink()}`,
+    `Identifiant : ton numéro · mot de passe : ${o.password} (à changer à la 1re connexion).`,
+  ];
+  if (o.sessions.length > 0) lines.push(`Tes sessions : ${o.sessions.map((s) => s.name).join(", ")}.`);
+  return lines.join("\n");
+}

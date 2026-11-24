@@ -207,13 +207,21 @@ Notification : titre « BetFriends », texte « La journée 14 commence demain �
 - Sous les journées, traduction en dates réelles : « Du ven. 28/11/2026 au sam. 22/05/2027 · 21 journées · 189 matchs ».
 - Bouton « Créer la session », puis accès aux parieurs de la session.
 
-**Parieurs d'une session**
-- Bouton « Copier le lien d'invitation » en haut.
-- Liste des parieurs : pseudo (ou « — » + étiquette « jamais connecté »), numéro masqué partiellement, menu ⋯ (renvoyer l'invitation, score de départ, réinitialiser le mot de passe, retirer de la session). Étiquette « départ N pts » sur la carte quand un score de départ est saisi.
-- **Score de départ** : volet avec un champ « Points » (virgule ou point acceptés, vide = 0) pour reprendre le score d'un autre site.
-- **Renvoyer l'invitation** : les mots de passe n'étant stockés que hachés, celui d'origine ne peut pas être relu. Parieur *jamais connecté* → un nouveau mot de passe provisoire est généré et le volet affiche le message « lien + mot de passe » à copier/partager. Parieur ayant déjà choisi son mot de passe → message avec le lien seul (« connecte-toi avec ton mot de passe habituel »), son mot de passe n'est pas touché.
-- Bouton « + Ajouter un parieur » : saisie du numéro (compte créé ou compte existant rattaché).
-- **Volet de confirmation** après ajout ou réinitialisation : mot de passe provisoire en gros (affiché une seule fois), message d'invitation complet (lien, identifiant, mot de passe, enjeu), boutons « Copier le message » et « Partager » (menu de partage du téléphone : SMS, WhatsApp…). Pour un compte existant rattaché, le message ne contient pas de mot de passe.
+**Parieurs** (gestion des comptes, depuis « Tous les parieurs »)
+- Bouton « + Nouveau parieur » : saisie du numéro → compte créé avec un mot de passe provisoire ; volet « Parieur créé » (mot de passe en gros, message d'invitation, rappel : l'affecter à une session puis lui envoyer l'invitation).
+- Liste des comptes : pseudo (ou « — »), étiquettes « jamais connecté » / « désactivé » / « admin », numéro masqué, sessions en cours (ou « aucune session ») ; menu ⋯ :
+  - **📨 Envoyer l'invitation** : message « lien de l'appli + identifiant + **le même mot de passe provisoire** (celui de la création ou de la dernière réinitialisation) + ses sessions ». Indisponible (grisé, avec l'explication) dès que le joueur a choisi son mot de passe, ou pour un compte créé avant la conservation du mot de passe provisoire : réinitialiser d'abord ;
+  - **🔑 Réinitialiser le mot de passe** (après confirmation) : nouveau mot de passe provisoire, volet d'invitation ; l'envoi d'invitation redevient possible ;
+  - **Désactiver / Réactiver le compte**.
+- Une fois connecté, le joueur voit les sessions auxquelles il est affecté.
+
+**Volet d'invitation** : mot de passe provisoire en gros, message complet, boutons « Copier le message » et « Partager » (menu de partage du téléphone : SMS, WhatsApp…). Avec un mot de passe affiché, toucher le fond ne le ferme pas (seul « Fermer »).
+
+**Une session**
+- Liste des membres : pseudo (ou « — » + « jamais connecté »), numéro masqué, étiquette « départ N pts » ; menu ⋯ : **Score de départ** (champ « Points », virgule ou point, vide = 0), **Retirer de la session**.
+- Bouton « + Ajouter des parieurs » : volet listant les comptes actifs qui ne sont pas membres ; on coche un ou plusieurs parieurs, chacun avec des **points de départ** facultatifs (reprise d'un autre site) → « Ajouter N parieurs ». Lien « + Nouveau parieur… » vers l'écran Parieurs.
+- Enjeu (modifiable avant le début), « Clôturer la session », puis **« 🗑 Effacer la session »** : avertissement (« Son classement, ses points, ses X2 et la liste de ses membres seront définitivement supprimés. Les comptes et les pronos des joueurs restent. ») puis retour à l'accueil admin.
+- Tous les boutons d'action restent au-dessus de la barre d'onglets (marge basse du contenu ; les volets s'ouvrent par-dessus la barre).
 
 ## 6. Rafraîchissement
 
