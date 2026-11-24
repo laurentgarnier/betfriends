@@ -112,6 +112,16 @@ describe("classements, stats et direct", () => {
     expect((await send("PATCH", `/admin/sessions/${sid}/members/${carol.id}`, { initial_points: 1 }, alice.token)).status).toBe(403);
   });
 
+  it("classement : sans pseudo, le nom provisoire donné par l'admin remplace « — »", async () => {
+    await env.DB.prepare("UPDATE users SET pseudo = NULL, label = 'Jean du foot' WHERE id = ?").bind(carol.id).run();
+    await env.DB.prepare("UPDATE users SET pseudo = NULL, label = NULL WHERE id = ?").bind(bob.id).run();
+    await send("PATCH", `/admin/sessions/${sid}/members/${carol.id}`, { initial_points: 50 }, admin);
+    const r = await ranking();
+    expect(r.rows.find((x: { userId: number }) => x.userId === carol.id).pseudo).toBe("Jean du foot");
+    expect(r.rows.find((x: { userId: number }) => x.userId === bob.id).pseudo).toBeNull(); // ni pseudo ni nom : « — » à l'écran
+    expect(r.lanterne.pseudo === null || typeof r.lanterne.pseudo === "string").toBe(true);
+  });
+
   it("stats : participation, exacts par rareté, X2 utilisés", async () => {
     const A = await match(1, nowPlus(-5000), 1, 2);
     const B = await match(2, nowPlus(-3000), 3, 1);

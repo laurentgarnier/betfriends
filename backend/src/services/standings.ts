@@ -38,15 +38,15 @@ async function totals(
   const start = opts.matchday === undefined ? "sm.initial_points" : "0";
   const res = await db
     .prepare(
-      `SELECT sm.user_id, u.pseudo, sm.left_at IS NOT NULL AS left_flag,
+      `SELECT sm.user_id, COALESCE(u.pseudo, u.label) AS pseudo, sm.left_at IS NOT NULL AS left_flag,
               COALESCE(SUM(mp.total), 0) + ${start} AS total, COALESCE(SUM(mp.exact_ok), 0) AS exacts,
               COALESCE(SUM(mp.outcome_ok), 0) AS outcomes, COALESCE(SUM(mp.provisional), 0) AS prov
          FROM session_members sm
          JOIN users u ON u.id = sm.user_id
          LEFT JOIN match_points mp ON mp.session_id = sm.session_id AND mp.user_id = sm.user_id ${conds.join(" ")}
         WHERE sm.session_id = ?
-        GROUP BY sm.user_id, u.pseudo, sm.left_at, sm.initial_points
-        ORDER BY u.pseudo, sm.user_id`,
+        GROUP BY sm.user_id, u.pseudo, u.label, sm.left_at, sm.initial_points
+        ORDER BY COALESCE(u.pseudo, u.label), sm.user_id`,
     )
     .bind(...binds, sessionId)
     .all<TotalsRow>();

@@ -135,6 +135,7 @@ Rappel des règles d'interaction :
 - Ordre : bandeau lanterne rouge → tableau. La liste s'ouvre centrée sur ma ligne.
 - Colonnes : rang (pastille or pour le 1er ; ex æquo au même rang), évolution depuis la dernière journée complète (▲2 / ▼1 / =), joueur, **Pts**, **Exacts** (scores exacts), **1N2** (nombre de bons résultats), **Écart** (points de retard sur le 1er). Légende sous le tableau.
 - **Ma ligne** : cadre orange, pseudo en gras et pastille « toi », sans fond. **Lanterne rouge** : fond rouge pâle, 🏮 devant le pseudo, pseudo et points en rouge. Si je suis la lanterne rouge, les deux se cumulent.
+- Joueur qui n'a pas encore choisi son pseudo : son **nom provisoire** (donné par l'admin) est affiché à la place de « — », dans le tableau comme dans le bandeau de la lanterne rouge.
 - Parieur parti affiché grisé avec la mention « parti » (il n'est pas compté comme lanterne rouge).
 - Onglets « Général » / « Journée N » (sans évolution ni écart) / « ● Live » (classement provisoire pendant les matchs, mention « provisoire »).
 - ✅ L'enjeu étant libre, le bandeau affiche le texte de l'enjeu.
