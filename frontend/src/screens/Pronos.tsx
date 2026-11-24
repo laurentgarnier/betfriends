@@ -136,8 +136,29 @@ function PronosBody({ session, onX2 }: { session: MeSession; onX2: (c: X2Count |
 
   const go = (n: number) => navigate(`/pronos?matchday=${n}`);
 
+  // Journée passée (antérieure à la prochaine à jouer, ou tous ses matchs terminés / annulés / reportés) :
+  // le match du club suivi passe en tête. Ailleurs, l'ordre chronologique reste (saisie des pronos).
+  const past =
+    matches.length > 0 &&
+    ((info.data !== undefined && md < info.data.nextMatchday) || matches.every((m) => OVER.has(m.status)));
+  const favMatch = past && favTeamId !== null ? matches.find((m) => m.home.id === favTeamId || m.away.id === favTeamId) : undefined;
+  const rowFor = (m: MatchdayMatch) => (
+    <MatchRow
+      key={m.id}
+      match={m}
+      sessionId={session.id}
+      favTeamId={favTeamId}
+      x2Available={x2Available}
+      alsoFor={alsoFor}
+      forms={forms}
+      ranks={ranks}
+      onChanged={view.reload}
+    />
+  );
+
   const groups: { key: string; iso: string; matches: MatchdayMatch[] }[] = [];
   for (const m of matches) {
+    if (m === favMatch) continue;
     const key = dayKey(m.kickoffUtc);
     const last = groups[groups.length - 1];
     if (last && last.key === key) last.matches.push(m);
@@ -177,26 +198,20 @@ function PronosBody({ session, onX2 }: { session: MeSession; onX2: (c: X2Count |
       ) : matches.length === 0 ? (
         <EmptyState text="Aucun match pour cette journée" />
       ) : (
-        groups.map((g) => (
-          <section key={g.key} class="md-day">
-            <h2 class="day-header">{formatDayHeader(g.iso)}</h2>
-            <ul class="match-list">
-              {g.matches.map((m) => (
-                <MatchRow
-                  key={m.id}
-                  match={m}
-                  sessionId={session.id}
-                  favTeamId={favTeamId}
-                  x2Available={x2Available}
-                  alsoFor={alsoFor}
-                  forms={forms}
-                  ranks={ranks}
-                  onChanged={view.reload}
-                />
-              ))}
-            </ul>
-          </section>
-        ))
+        <>
+          {favMatch && (
+            <section class="md-day md-fav" aria-label="Ton club">
+              <h2 class="day-header">{`⭐ TON CLUB · ${formatDayHeader(favMatch.kickoffUtc)}`}</h2>
+              <ul class="match-list">{rowFor(favMatch)}</ul>
+            </section>
+          )}
+          {groups.map((g) => (
+            <section key={g.key} class="md-day">
+              <h2 class="day-header">{formatDayHeader(g.iso)}</h2>
+              <ul class="match-list">{g.matches.map(rowFor)}</ul>
+            </section>
+          ))}
+        </>
       )}
     </div>
     </PullToRefresh>

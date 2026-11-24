@@ -90,6 +90,7 @@
   │               voir les pronos des autres          │
   ╰─────────────────────────────────────────────────╯
 ```
+- **Journée passée** (antérieure à la prochaine à jouer, ou tous ses matchs terminés / annulés / reportés) : le match du club suivi passe en tête, sous l'en-tête « ⭐ TON CLUB · <jour> », puis les autres matchs par jour comme d'habitude. Journée en cours ou à venir : ordre chronologique (saisie des pronos et saut automatique entre les cases).
 - **Carte** par match (fond carte, bordure fine, coins 14 px, 8 px entre deux cartes) ; club suivi : fond jaune pâle + ⭐ devant le nom du club suivi (qu'il reçoive ou se déplace).
 - **Colonne de gauche** (≈ 38 px) : le **joker X2** en haut (pastille 36×28 : or « X2 » quand il est posé — toucher pour le retirer ; **or pâle** (fond jaune pâle, pointillés) tant qu'il est seulement disponible — toucher pour le poser ; emplacement invisible sinon, pour garder l'alignement), et dessous, centrée dans la hauteur restante, l'heure `HH:MM`, la pastille rouge du direct avec la minute, ou « Terminé ».
 - **Ligne 1** : blason du club qui reçoit (46 px), au centre les deux cases de score de même hauteur (44×46, chiffre 20 px ; vides : fond gris et « – » ; remplies : fond orange pâle), blason du visiteur. Match verrouillé : le score réel en gros à la place des cases (rouge en direct).

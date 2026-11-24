@@ -479,6 +479,28 @@ it("club suivi à l'extérieur : l'étoile est devant le club suivi, pas devant 
   expect(row.querySelector(".mr-name.home")!.textContent).toBe("Lens");
 });
 
+it("journée passée : le match de mon club passe en tête, sous « Ton club »", async () => {
+  const early = { ...M11, id: 30, kickoffUtc: "2026-11-20T18:00:00Z", status: "FINISHED" as const, liveMinute: null };
+  const fav = { ...M10, id: 31, kickoffUtc: "2026-11-22T20:00:00Z", status: "FINISHED" as const, locked: true, homeScore: 1, awayScore: 0 };
+  handlers["GET /sessions/1/matchdays/13"] = () => json(200, { ...view([early, fav]), matchday: 13 });
+  open("#/pronos?matchday=13");
+  const favSection = await screen.findByRole("region", { name: "Ton club" });
+  expect(favSection.textContent).toContain("Lens");
+  const names = Array.from(document.querySelectorAll(".match-row .mr-name.home")).map((e) => e.textContent);
+  expect(names).toEqual(["⭐Lens", "PSG"]); // mon club d'abord, malgré l'heure
+  expect(document.querySelectorAll(".match-row")).toHaveLength(2); // pas en double
+});
+
+it("journée à venir ou en cours : ordre chronologique, pas de bloc « Ton club »", async () => {
+  const other = { ...M10, id: 32, kickoffUtc: "2026-11-27T17:00:00Z", home: team(120, "Lille"), away: team(121, "Nice") };
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([M10, other]));
+  open();
+  await screen.findByText("Lens");
+  expect(screen.queryByRole("region", { name: "Ton club" })).toBeNull();
+  const names = Array.from(document.querySelectorAll(".match-row .mr-name.home")).map((e) => e.textContent);
+  expect(names).toEqual(["Lille", "⭐Lens"]);
+});
+
 it("compteurs de pronos et de X2", async () => {
   const nine = Array.from({ length: 9 }, (_, i) => ({ ...M10, id: 200 + i, home: team(300 + i, `Dom${i}`), away: team(400 + i, `Ext${i}`) }));
   handlers["GET /sessions/1/matchdays/14"] = () => json(200, view(nine));
