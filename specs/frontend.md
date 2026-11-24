@@ -114,26 +114,29 @@ Rappel des règles d'interaction :
 
 ### 5.2 Classement
 
-✅ **Direction retenue : podium**, avec la **lanterne rouge en tête** (c'est l'enjeu).
+✅ **Direction retenue : tableau de classement** (remplace le podium), avec la **lanterne rouge en tête** (c'est l'enjeu).
 
 ```
   [ Général | Journée 14 | ● Live ]
   ┌─────────────────────────────────────┐
   │ 🏮 LANTERNE ROUGE · PAIE L'APÉRO     │  ← bandeau rouge, texte = enjeu de la session
-  │ Fred — 288 pts                      │
-  │ à 13 pts de Nico (28e) · 20 j. à jouer│
+  │ Tonio — 231 pts                     │
+  │ à 56 pts de Seb · 20 j. à jouer      │
   └─────────────────────────────────────┘
-        La Pioche   Toto   Juju           ← podium 2 / 1 / 3
-          598       612    587
-  4  ▼1  Max            571
-  5  ▲3  Moi (Lolo)     563               ← ma ligne en évidence (accent doux)
+  #     Joueur          Pts  Exacts 1N2  Écart
+  [1] =  Bob            412     9    58    —      ← pastille or du 1er
+  2  ▲1  Léa            398     7    61   -14
+ ┃3  ▼1  Zizou (toi)    371     8    52   -41 ┃   ← ma ligne : cadre orange + « toi »
   …
-  29  =  Fred 🏮        288               ← dernier en rouge
+  8   =  🏮 Tonio       231     1    38  -181     ← lanterne rouge : fond rouge pâle
+  8      Paul parti     120     1    40  -292     ← parti : grisé
 ```
-- Ordre : bandeau lanterne rouge → podium → reste du classement. La liste s'ouvre centrée sur ma ligne.
-- Ligne : rang, évolution (▲2 / ▼1 / =), pseudo, points ; parieur parti affiché grisé avec la mention « parti » (il n'est pas compté comme lanterne rouge).
-- Onglets « Général » / « Journée N » / « ● Live » (classement provisoire pendant les matchs, mention « provisoire »).
-- ✅ L'enjeu étant libre, le bandeau affiche le texte de l'enjeu ; s'il vise le premier (« le premier choisit le resto »), le podium porte le message et le bandeau rouge reste pour la lanterne rouge.
+- Ordre : bandeau lanterne rouge → tableau. La liste s'ouvre centrée sur ma ligne.
+- Colonnes : rang (pastille or pour le 1er ; ex æquo au même rang), évolution depuis la dernière journée complète (▲2 / ▼1 / =), joueur, **Pts**, **Exacts** (scores exacts), **1N2** (nombre de bons résultats), **Écart** (points de retard sur le 1er). Légende sous le tableau.
+- **Ma ligne** : cadre orange, pseudo en gras et pastille « toi », sans fond. **Lanterne rouge** : fond rouge pâle, 🏮 devant le pseudo, pseudo et points en rouge. Si je suis la lanterne rouge, les deux se cumulent.
+- Parieur parti affiché grisé avec la mention « parti » (il n'est pas compté comme lanterne rouge).
+- Onglets « Général » / « Journée N » (sans évolution ni écart) / « ● Live » (classement provisoire pendant les matchs, mention « provisoire »).
+- ✅ L'enjeu étant libre, le bandeau affiche le texte de l'enjeu.
 - Toucher un pseudo → ses stats.
 
 ### 5.3 Mes stats

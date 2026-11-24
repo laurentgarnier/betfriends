@@ -17,34 +17,50 @@
 .lantern-who { margin-top: 4px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lantern-gap { overflow-wrap: anywhere; margin-top: 2px; font-size: 0.85rem; opacity: 0.95; }
 
-.podium { list-style: none; margin: 0 0 12px; padding: 0; display: flex; align-items: flex-end; gap: 8px; }
-.podium-item {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 10px 4px; background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+/* Tableau du classement */
+.rank-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.rank-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.rank-table th {
+  padding: 8px 4px; font-size: 0.7rem; font-weight: 600; color: var(--muted); text-align: right;
+  background: var(--input); white-space: nowrap;
 }
-.podium-1 { padding-bottom: 24px; border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
-.podium-2 { padding-bottom: 14px; }
-.podium-name, .rank-name {
-  font: inherit; background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; text-align: left;
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.rank-table td { padding: 9px 4px; text-align: right; border-top: 1px solid var(--border); white-space: nowrap; }
+.rank-table th:last-child, .rank-table td:last-child { padding-right: 10px; }
+.rank-table .c-rank { width: 34px; text-align: center; padding-left: 6px; }
+.rank-table .c-evo { width: 30px; text-align: left; padding-left: 0; }
+.rank-table .c-name { text-align: left; max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.rank-table .c-pts { font-weight: 800; font-size: 0.95rem; }
+.rank-table .c-gap { color: var(--muted); }
+.rank-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 4px;
+  border-radius: 7px; font-weight: 800; box-sizing: border-box;
 }
-.podium-name { max-width: 100%; font-weight: 700; text-align: center; }
-.podium-pts { font-weight: 700; font-size: 1.1rem; }
-.podium-item.me, .rank-row.me { background: var(--accent-soft); }
+.rank-badge.first { background: var(--gold); color: var(--on-gold); }
+.rank-name {
+  font: inherit; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left;
+  min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;
+}
+/* ma ligne : cadre orange et pastille « toi » (sans fond, pour la distinguer de la lanterne rouge) */
+.rank-row.me td { border-top: 2px solid var(--accent); border-bottom: 2px solid var(--accent); }
+.rank-row.me td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
+.rank-row.me td:last-child { box-shadow: inset -2px 0 0 var(--accent); }
+.rank-row.me + .rank-row td { border-top: 0; }
+.rank-row.me .rank-name { font-weight: 800; }
+.you-tag {
+  margin-left: 5px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--on-accent);
+  font-size: 0.65rem; font-weight: 800; vertical-align: middle;
+}
+/* lanterne rouge : fond rouge pâle */
+.rank-row.lantern td { background: color-mix(in srgb, var(--danger) 16%, var(--card)); }
+.rank-row.lantern .rank-name, .rank-row.lantern .c-pts { color: color-mix(in srgb, var(--danger) 75%, var(--text)); }
+.lantern-mark { margin-right: 4px; }
 .left { opacity: 0.55; }
-.left-tag { font-size: 0.75rem; color: var(--muted); font-style: italic; }
-
-.rank-list { list-style: none; margin: 0; padding: 0; }
-.rank-row {
-  display: flex; align-items: center; gap: 8px; padding: 10px 8px; border-bottom: 1px solid var(--border);
-}
-.rank-row.lantern { background: color-mix(in srgb, var(--danger) 14%, var(--card)); }
-.rank-n { width: 24px; font-weight: 700; text-align: right; }
-.rank-name { flex: 1; }
-.rank-pts { font-weight: 700; }
-.evo { font-size: 0.75rem; color: var(--muted); min-width: 28px; }
+.left-tag { margin-left: 5px; font-size: 0.75rem; color: var(--muted); font-style: italic; }
+.rank-legend { margin: 8px 2px 0; font-size: 0.75rem; }
+.evo { font-size: 0.7rem; color: var(--muted); }
 .evo.up { color: var(--accent); }
 .evo.down { color: var(--danger); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .stats-title { margin: 0 0 12px; font-size: 1.3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats-h2 { margin: 20px 0 8px; font-size: 1rem; }

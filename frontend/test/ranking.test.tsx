@@ -82,25 +82,37 @@ it("pas de bandeau sans lanterne", async () => {
   expect(screen.queryByRole("region", { name: "Lanterne rouge" })).toBeNull();
 });
 
-it("podium ordonné 2 / 1 / 3 puis la liste", async () => {
+it("tableau : tous les joueurs dans l'ordre, avec points, exacts, 1N2 et écart au 1er", async () => {
   open();
   await screen.findByText("Toto");
-  const podium = screen.getByRole("list", { name: "Podium" });
-  const names = Array.from(podium.querySelectorAll(".podium-name")).map((e) => e.textContent);
-  expect(names).toEqual(["La Pioche", "Toto", "Juju"]);
-  expect(podium.querySelector(".podium-1")!.textContent).toContain("Toto");
-  const list = screen.getByRole("list", { name: "Classement" });
-  expect(Array.from(list.querySelectorAll(".rank-name")).map((e) => e.textContent)).toEqual(["Max", "Zizou", "Nico", "Fred", "Parti"]);
+  expect(screen.queryByRole("list", { name: "Podium" })).toBeNull();
+  const table = screen.getByRole("table", { name: "Classement" });
+  const names = Array.from(table.querySelectorAll(".rank-name")).map((e) => e.textContent);
+  expect(names).toEqual(["Toto", "La Pioche", "Juju", "Max", "Zizou", "Nico", "Fred", "Parti"]);
+  const head = Array.from(table.querySelectorAll("th")).map((e) => e.textContent);
+  expect(head).toEqual(["#", "Évolution", "Joueur", "Pts", "Exacts", "1N2", "Écart"]);
+  const cells = (n: string) => Array.from(screen.getByText(n, { selector: ".rank-name" }).closest("tr")!.querySelectorAll("td")).map((td) => td.textContent);
+  expect(cells("Toto")).toEqual(["1", "▲2", "Toto", "612", "1", "4", "—"]);
+  expect(cells("Max")).toEqual(["4", "=", "Max", "571", "1", "4", "-41"]);
+  expect(table.querySelector(".rank-badge.first")!.textContent).toBe("1"); // pastille or du 1er
 });
 
-it("ma ligne est surlignée, le dernier non parti en rouge, le parti grisé", async () => {
+it("ma ligne : cadre et « toi » ; le dernier non parti : lanterne rouge ; le parti grisé", async () => {
   open();
   await screen.findByText("Zizou");
-  expect(screen.getByText("Zizou").closest("li")!.className).toContain("me");
-  expect(screen.getByText("Fred", { selector: ".rank-name" }).closest("li")!.className).toContain("lantern");
-  const left = screen.getByText("Parti").closest("li")!;
+  const mine = screen.getByText("Zizou", { selector: ".rank-name" }).closest("tr")!;
+  expect(mine.className).toContain("me");
+  expect(mine.className).not.toContain("lantern");
+  expect(mine.textContent).toContain("toi");
+  const fred = screen.getByText("Fred", { selector: ".rank-name" }).closest("tr")!;
+  expect(fred.className).toContain("lantern");
+  expect(fred.className).not.toContain("me");
+  expect(fred.querySelector('[aria-label="lanterne rouge"]')).toBeTruthy();
+  const left = screen.getByText("Parti", { selector: ".rank-name" }).closest("tr")!;
   expect(left.className).toContain("left");
   expect(left.textContent).toContain("parti");
+  // l'encart rouge reste en haut
+  expect(screen.getByRole("region", { name: "Lanterne rouge" }).textContent).toContain("Fred");
 });
 
 it("évolution et pseudo null", async () => {
@@ -111,13 +123,19 @@ it("évolution et pseudo null", async () => {
     });
   open();
   await screen.findByText("Toto");
-  const podium = screen.getByRole("list", { name: "Podium" });
-  expect(podium.textContent).toContain("▲2");
-  expect(podium.textContent).toContain("▼1");
-  const list = screen.getByRole("list", { name: "Classement" });
-  expect(list.textContent).toContain("▲3");
-  expect(list.textContent).toContain("▼2");
-  expect(list.textContent).toContain("—");
+  const table = screen.getByRole("table", { name: "Classement" });
+  expect(table.textContent).toContain("▲2");
+  expect(table.textContent).toContain("▼1");
+  expect(table.textContent).toContain("▲3");
+  expect(table.textContent).toContain("▼2");
+  expect(Array.from(table.querySelectorAll(".rank-name")).map((e) => e.textContent)).toContain("—");
+});
+
+it("onglet Journée : ni évolution ni écart", async () => {
+  handlers["/sessions/1/ranking?matchday=14"] = () => json(200, RANKING);
+  open("#/ranking?tab=matchday&matchday=14");
+  const table = await screen.findByRole("table", { name: "Classement" });
+  expect(Array.from(table.querySelectorAll("th")).map((e) => e.textContent)).toEqual(["#", "Joueur", "Pts", "Exacts", "1N2"]);
 });
 
 it("centre ma ligne à l'ouverture", async () => {
@@ -127,7 +145,7 @@ it("centre ma ligne à l'ouverture", async () => {
     open();
     await screen.findByText("Zizou");
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ block: "center" }));
-    expect(spy.mock.contexts[0]).toBe(screen.getByText("Zizou").closest("li"));
+    expect(spy.mock.contexts[0]).toBe(screen.getByText("Zizou", { selector: ".rank-name" }).closest("tr"));
   } finally {
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   }

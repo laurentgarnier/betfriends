@@ -43,6 +43,94 @@ function LanternBanner({ data, stake, remaining }: { data: RankingData; stake: s
   );
 }
 
+const pts = (n: number) => n.toLocaleString("fr-FR");
+
+/**
+ * Tableau du classement : rang (pastille or pour le 1er), évolution, joueur, points, scores exacts,
+ * bons résultats (1N2) et écart au 1er. Ma ligne : cadre orange et « toi » ; la lanterne rouge : fond rouge.
+ */
+function RankTable({
+  rows,
+  meId,
+  lanternId,
+  withEvolution,
+  withGap,
+  meRef,
+}: {
+  rows: RankingRow[];
+  meId: number | undefined;
+  lanternId: number | undefined;
+  withEvolution: boolean;
+  withGap: boolean;
+  meRef: { current: HTMLTableRowElement | null };
+}) {
+  const leader = rows.find((r) => !r.left) ?? rows[0];
+  return (
+    <div class="rank-table-wrap">
+      <table class="rank-table" aria-label="Classement">
+        <thead>
+          <tr>
+            <th scope="col" class="c-rank">
+              #
+            </th>
+            {withEvolution && (
+              <th scope="col" class="c-evo">
+                <span class="sr-only">Évolution</span>
+              </th>
+            )}
+            <th scope="col" class="c-name">
+              Joueur
+            </th>
+            <th scope="col">Pts</th>
+            <th scope="col">Exacts</th>
+            <th scope="col">1N2</th>
+            {withGap && <th scope="col">Écart</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const mine = r.userId === meId;
+            const lantern = r.userId === lanternId;
+            const gap = leader ? r.total - leader.total : 0;
+            return (
+              <tr
+                key={r.userId}
+                ref={mine ? meRef : undefined}
+                class={`rank-row${mine ? " me" : ""}${lantern ? " lantern" : ""}${r.left ? " left" : ""}`}
+              >
+                <td class="c-rank">
+                  <span class={`rank-badge${r.rank === 1 && !r.left ? " first" : ""}`}>{r.rank}</span>
+                </td>
+                {withEvolution && (
+                  <td class="c-evo">
+                    {!r.left && <Evolution n={r.evolution} />}
+                  </td>
+                )}
+                <td class="c-name">
+                  {lantern && (
+                    <span class="lantern-mark" role="img" aria-label="lanterne rouge">
+                      🏮
+                    </span>
+                  )}
+                  <button type="button" class="rank-name" onClick={() => navigate(`/stats/${r.userId}`)}>
+                    {name(r.pseudo)}
+                  </button>
+                  {mine && <span class="you-tag">toi</span>}
+                  {r.left && <span class="left-tag">parti</span>}
+                </td>
+                <td class="c-pts">{pts(r.total)}</td>
+                <td>{r.exacts}</td>
+                <td>{r.outcomes}</td>
+                {withGap && <td class="c-gap">{gap === 0 ? "—" : pts(gap)}</td>}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function RankingBody({ session, tab }: { session: MeSession; tab: Tab }) {
   const { me } = useAuth();
   const { query } = useRoute();
@@ -70,7 +158,7 @@ function RankingBody({ session, tab }: { session: MeSession; tab: Tab }) {
   }, []);
 
   const data = ranking.data ?? null;
-  const meRef = useRef<HTMLLIElement | null>(null);
+  const meRef = useRef<HTMLTableRowElement | null>(null);
   const scrolled = useRef(false);
   useEffect(() => {
     if (!data || scrolled.current) return;
@@ -83,9 +171,6 @@ function RankingBody({ session, tab }: { session: MeSession; tab: Tab }) {
   const stake = info.data?.stake ?? session.stake;
 
   const rows = data?.rows ?? [];
-  const top = rows.slice(0, 3);
-  const podium = [top[1], top[0], top[2]].filter((r): r is RankingRow => !!r);
-  const rest = rows.slice(3);
   const provisional = tab === "live" || !!data?.provisional;
 
   const tabBtn = (t: Tab, label: string, onClick: () => void) => (
@@ -137,35 +222,18 @@ function RankingBody({ session, tab }: { session: MeSession; tab: Tab }) {
         ) : (
           <>
             <LanternBanner data={data} stake={stake} remaining={remaining} />
-            <ol class="podium" aria-label="Podium">
-              {podium.map((r) => (
-                <li key={r.userId} class={`podium-item podium-${r.rank <= 3 ? top.indexOf(r) + 1 : 0}${r.userId === me?.id ? " me" : ""}${r.left ? " left" : ""}`} ref={r.userId === me?.id ? meRef : undefined}>
-                  <button type="button" class="podium-name" onClick={() => navigate(`/stats/${r.userId}`)}>
-                    {name(r.pseudo)}
-                  </button>
-                  <span class="podium-pts">{r.total}</span>
-                  <Evolution n={r.evolution} />
-                  {r.left && <span class="left-tag">parti</span>}
-                </li>
-              ))}
-            </ol>
-            <ol class="rank-list" aria-label="Classement" start={4}>
-              {rest.map((r) => (
-                <li
-                  key={r.userId}
-                  ref={r.userId === me?.id ? meRef : undefined}
-                  class={`rank-row${r.userId === me?.id ? " me" : ""}${data.lanterne?.userId === r.userId ? " lantern" : ""}${r.left ? " left" : ""}`}
-                >
-                  <span class="rank-n">{r.rank}</span>
-                  <Evolution n={r.evolution} />
-                  <button type="button" class="rank-name" onClick={() => navigate(`/stats/${r.userId}`)}>
-                    {name(r.pseudo)}
-                  </button>
-                  {r.left && <span class="left-tag">parti</span>}
-                  <span class="rank-pts">{r.total}</span>
-                </li>
-              ))}
-            </ol>
+            <RankTable
+              rows={rows}
+              meId={me?.id}
+              lanternId={data.lanterne?.userId}
+              withEvolution={tab !== "matchday"}
+              withGap={tab !== "matchday"}
+              meRef={meRef}
+            />
+            <p class="muted rank-legend">
+              Exacts : scores exacts · 1N2 : bons résultats{tab !== "matchday" ? " · Écart : retard sur le 1er" : ""}. Toucher un
+              joueur → ses stats.
+            </p>
           </>
         )}
       </div>
