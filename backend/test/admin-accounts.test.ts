@@ -92,4 +92,37 @@ describe("comptes des parieurs et sessions", () => {
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE id = ?").bind(u.user.id).first<{ n: number }>())!.n).toBe(1);
     expect((await send("DELETE", `/admin/sessions/${s.id}`, undefined, admin)).status).toBe(404);
   });
+
+  it("nom provisoire à la création, modifiable ; visible dans les listes admin", async () => {
+    const s = await createSession(admin);
+    const r = await send("POST", "/admin/users", { phone: "0644444444", label: "  Jean du foot  " }, admin);
+    expect(r.status).toBe(201);
+    const u = await json(r);
+    expect(u.user.label).toBe("Jean du foot");
+    await send("POST", `/admin/sessions/${s.id}/members`, { user_id: u.user.id }, admin);
+    const list = await json(await api("/admin/users", {}, admin));
+    expect(list.find((x: { id: number }) => x.id === u.user.id)).toMatchObject({ pseudo: null, label: "Jean du foot" });
+    expect((await json(await api(`/admin/sessions/${s.id}/members`, {}, admin)))[0].label).toBe("Jean du foot");
+    expect((await send("PATCH", `/admin/users/${u.user.id}`, { label: "Jean" }, admin)).status).toBe(200);
+    expect((await json(await api("/admin/users", {}, admin))).find((x: { id: number }) => x.id === u.user.id).label).toBe("Jean");
+    expect((await send("POST", "/admin/users", { phone: "0655555555", label: "x".repeat(31) }, admin)).status).toBe(400);
+    // le joueur choisit toujours son pseudo à la première connexion
+    const tok = await loginAs("+33644444444", u.password);
+    expect((await json(await api("/me", {}, tok))).pseudo).toBeNull();
+  });
+
+  it("invitation envoyée : notée, puis effacée par une réinitialisation ; sans objet une fois connecté", async () => {
+    const u = await createUser("0611111111");
+    const find = async () => (await json(await api("/admin/users", {}, admin))).find((x: { id: number }) => x.id === u.user.id);
+    expect((await find()).inviteSentAt).toBeNull();
+    expect((await send("POST", `/admin/users/${u.user.id}/invite-sent`, undefined, admin)).status).toBe(204);
+    expect(typeof (await find()).inviteSentAt).toBe("string");
+    const reset = await json(await send("POST", `/admin/users/${u.user.id}/reset-password`, undefined, admin));
+    expect((await find()).inviteSentAt).toBeNull();
+    await send("POST", `/admin/users/${u.user.id}/invite-sent`, undefined, admin);
+    const tok = await loginAs("+33611111111", reset.password);
+    await send("PATCH", "/me", { password: "monMotDePasse1", current_password: reset.password, pseudo: "alice" }, tok);
+    expect((await find()).inviteSentAt).toBeNull();
+    expect((await send("POST", "/admin/users/99999/invite-sent", undefined, admin)).status).toBe(404);
+  });
 });

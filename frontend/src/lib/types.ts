@@ -191,6 +191,8 @@ export type AdminMember = {
   userId: number;
   phone: string;
   pseudo: string | null;
+  /** Nom provisoire saisi par l'admin (en attendant le pseudo). */
+  label?: string | null;
   joinedAt: string;
   leftAt: string | null;
   neverLoggedIn: boolean;
@@ -210,10 +212,14 @@ export type AdminUser = {
   sessions?: { id: number; name: string }[];
   /** Invitation possible (mot de passe provisoire conservé, pas encore changé). */
   canInvite?: boolean;
+  /** Nom provisoire saisi par l'admin (en attendant le pseudo). */
+  label?: string | null;
+  /** Invitation envoyée (copiée ou partagée) pour le mot de passe provisoire en cours ; null sinon. */
+  inviteSentAt?: string | null;
 };
 /** GET /admin/users/:id/invite */
 export type UserInvite = { phone: string; password: string; sessions: { name: string; competitionCode: string }[] };
-export type CreateUserResponse = { user: { id: number; phone: string }; password: string };
+export type CreateUserResponse = { user: { id: number; phone: string; label?: string | null }; password: string };
 export type ResetPasswordResponse = { password: string };
 export type ResetRequest = { id: number; userId: number; phone: string; pseudo: string | null; requestedAt: string };
 export type ResetRequests = { requests: ResetRequest[] };

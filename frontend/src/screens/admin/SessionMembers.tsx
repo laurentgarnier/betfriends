@@ -9,6 +9,7 @@ import { navigate } from "../../lib/router";
 import type { AdminMember, AdminSession, AdminUser } from "../../lib/types";
 import { STATUS_LABEL } from "./AdminHome";
 import { AdminLayout } from "./AdminLayout";
+import { PlayerName } from "./PlayerName";
 
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Une erreur est survenue");
 
@@ -85,7 +86,7 @@ export function SessionMembers({ id }: { id: number }) {
 
   const remove = (m: AdminMember) => {
     setMenu(null);
-    if (!confirm(`Retirer ${m.pseudo ?? m.phone} de la session ?`)) return;
+    if (!confirm(`Retirer ${m.pseudo ?? m.label ?? m.phone} de la session ?`)) return;
     void run(async () => {
       await api("DELETE", `/admin/sessions/${id}/members/${m.userId}`);
       members.reload();
@@ -143,7 +144,7 @@ export function SessionMembers({ id }: { id: number }) {
         {sorted.map((m) => (
           <li key={m.userId} class={`card admin-member${m.leftAt ? " left" : ""}`}>
             <div class="admin-member-main">
-              <strong class="ellipsis">{m.pseudo ?? "—"}</strong>
+              <PlayerName pseudo={m.pseudo} label={m.label} />
               {m.neverLoggedIn && <span class="admin-tag">jamais connecté</span>}
               {m.leftAt && <span class="admin-tag">parti</span>}
               {m.initialPoints !== 0 && <span class="admin-tag">départ {m.initialPoints.toLocaleString("fr-FR")} pts</span>}
@@ -216,7 +217,7 @@ export function SessionMembers({ id }: { id: number }) {
           <form class="form" onSubmit={saveStart}>
             <h2>Score de départ</h2>
             <p class="muted">
-              {startFor.pseudo ?? maskPhone(startFor.phone)} : points repris d'un autre site, ajoutés à son total au classement
+              {startFor.pseudo ?? startFor.label ?? maskPhone(startFor.phone)} : points repris d'un autre site, ajoutés à son total au classement
               général (pas aux classements par journée). Vide = 0.
             </p>
             <label>
@@ -304,7 +305,7 @@ function AddPlayers({
         <ul class="plain-list">
           {candidates.map((u) => {
             const on = picked.has(u.id);
-            const label = u.pseudo ?? `— ${maskPhone(u.phone)}`;
+            const label = u.pseudo ?? u.label ?? `— ${maskPhone(u.phone)}`;
             return (
               <li key={u.id} class={`add-player${on ? " on" : ""}`}>
                 <label class="add-player-pick">

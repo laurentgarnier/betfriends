@@ -351,6 +351,11 @@ CREATE TABLE sync_log (
   ok INTEGER NOT NULL, detail TEXT
 );
 
+-- Migration 0008 : nom provisoire saisi par l'admin (admin seulement) et date d'envoi de l'invitation
+-- du mot de passe provisoire en cours (remise à NULL par la réinitialisation).
+ALTER TABLE users ADD COLUMN label TEXT;
+ALTER TABLE users ADD COLUMN invite_sent_at TEXT;
+
 -- Migration 0007 : mot de passe provisoire conservé chiffré (AES-GCM 256, clé dérivée par HKDF-SHA-256 de BOOTSTRAP_SECRET),
 -- pour renvoyer la même invitation ; écrit à la création et à la réinitialisation, effacé quand le joueur choisit le sien.
 ALTER TABLE users ADD COLUMN temp_password_enc TEXT;
@@ -489,7 +494,8 @@ Base : `https://betfriends-api.<compte>.workers.dev`. JSON en entrée et en sort
 | `GET /competitions/{code}/standings` | joueur | Classement du championnat. |
 | `GET /teams/{id}` | joueur | Fiche club : résultats, calendrier, rang (les matchs `next` / `last` portent leur journée, `matchday`). |
 | `GET /live` | joueur | Matchs en cours ou du jour pour mes sessions, avec mes points provisoires (appelé toutes les 60 s par le frontend pendant le direct ; réponse servie depuis D1, aucun appel externe). |
-| `POST /admin/users` | admin | `{phone, password?}` → crée (mot de passe généré si absent, renvoyé **une seule fois**). |
+| `POST /admin/users` | admin | `{phone, password?, label?}` → crée (mot de passe généré si absent ; `label` = nom provisoire, 30 car. max). |
+| `POST /admin/users/{id}/invite-sent` | admin | Note l'envoi de l'invitation (`invite_sent_at = now`), après copie ou partage du message. |
 | `POST /admin/users/{id}/reset-password` | admin | Nouveau mot de passe provisoire (renvoyé une fois), révoque les jetons, clôt les demandes. |
 | `PATCH /admin/users/{id}` | admin | Activer / désactiver (désactiver = `left_at = now` dans toutes ses sessions + révocation des jetons). Se désactiver soi-même → `409 self_deactivation`. |
 | `GET /admin/users` | admin | Liste des comptes : `[{id, phone, pseudo, role, active, mustChangePassword, sessionCount}]` (`sessionCount` = sessions dont il est membre actif, `left_at` nul). Plus `sessions` (sessions en cours : `{id, name}`) et `canInvite` (mot de passe provisoire conservé et pas encore changé). |

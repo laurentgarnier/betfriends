@@ -219,3 +219,16 @@
   width: 72px !important;
   text-align: right;
 }
+/* Parieurs : nom provisoire et état de l'invitation */
+.player-label {
+  font-style: italic;
+}
+.admin-tag.sent {
+  color: var(--accent-soft-text);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.admin-tag.todo {
+  color: var(--danger);
+  border-color: var(--danger);
+}

@@ -66,12 +66,29 @@ async function insertUser(db: D1Database, phone: string, password: string, secre
   }
 }
 
+/** Nom provisoire (admin seulement) : 30 caractères au plus ; vide ou null = aucun. */
+function parseLabel(v: unknown): string | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== "string" || v.trim().length > 30) throw bad("invalid_label", "Nom provisoire invalide (30 caractères au plus)");
+  return v.trim() === "" ? null : v.trim();
+}
+
 adminRoutes.post("/users", async (c) => {
   const body = await readJson(c.req.raw);
   const phone = parsePhone(body.phone);
+  const label = parseLabel(body.label);
   const password = parsePassword(body.password) ?? tempPassword();
   const id = await insertUser(c.env.DB, phone, password, c.env.BOOTSTRAP_SECRET);
-  return c.json({ user: { id, phone }, password }, 201);
+  if (label) await c.env.DB.prepare("UPDATE users SET label = ? WHERE id = ?").bind(label, id).run();
+  return c.json({ user: { id, phone, label }, password }, 201);
+});
+
+/** L'admin a copié ou partagé le message d'invitation du mot de passe provisoire en cours. */
+adminRoutes.post("/users/:id/invite-sent", async (c) => {
+  const id = paramId(c.req.param("id"));
+  const r = await c.env.DB.prepare("UPDATE users SET invite_sent_at = ? WHERE id = ?").bind(now(), id).run();
+  if (r.meta.changes === 0) throw new ApiError(404, "not_found", "Utilisateur inconnu");
+  return c.body(null, 204);
 });
 
 adminRoutes.post("/users/:id/reset-password", async (c) => {
@@ -85,7 +102,7 @@ adminRoutes.post("/users/:id/reset-password", async (c) => {
     db
       .prepare(
         `UPDATE users SET password_hash = ?, password_salt = ?, must_change_password = 1, failed_logins = 0, locked_until = NULL,
-                temp_password_enc = ? WHERE id = ?`,
+                temp_password_enc = ?, invite_sent_at = NULL WHERE id = ?`,
       )
       .bind(h, h.split("$")[2], await seal(c.env.BOOTSTRAP_SECRET, password), id),
     db.prepare("DELETE FROM auth_tokens WHERE user_id = ?").bind(id),
@@ -97,6 +114,12 @@ adminRoutes.post("/users/:id/reset-password", async (c) => {
 adminRoutes.patch("/users/:id", async (c) => {
   const id = paramId(c.req.param("id"));
   const body = await readJson(c.req.raw);
+  if (body.label !== undefined) {
+    const label = parseLabel(body.label);
+    const r = await c.env.DB.prepare("UPDATE users SET label = ? WHERE id = ?").bind(label, id).run();
+    if (r.meta.changes === 0) throw new ApiError(404, "not_found", "Utilisateur inconnu");
+    if (body.active === undefined) return c.json({ id, label });
+  }
   if (typeof body.active !== "boolean") throw bad("bad_request", "active (booléen) requis");
   if (!body.active && id === c.var.user.id) {
     throw new ApiError(409, "self_deactivation", "Vous ne pouvez pas désactiver votre propre compte");
@@ -120,7 +143,8 @@ adminRoutes.get("/users", async (c) => {
   const db = c.env.DB;
   const rows = await db
     .prepare(
-      `SELECT u.id, u.phone, u.pseudo, u.role, u.active, u.must_change_password, u.temp_password_enc IS NOT NULL AS has_temp,
+      `SELECT u.id, u.phone, u.pseudo, u.label, u.invite_sent_at, u.role, u.active, u.must_change_password,
+              u.temp_password_enc IS NOT NULL AS has_temp,
               (SELECT COUNT(*) FROM session_members sm WHERE sm.user_id = u.id AND sm.left_at IS NULL) AS session_count
          FROM users u ORDER BY u.id`,
     )
@@ -128,6 +152,8 @@ adminRoutes.get("/users", async (c) => {
       id: number;
       phone: string;
       pseudo: string | null;
+      label: string | null;
+      invite_sent_at: string | null;
       role: string;
       active: number;
       must_change_password: number;
@@ -152,6 +178,9 @@ adminRoutes.get("/users", async (c) => {
       id: u.id,
       phone: u.phone,
       pseudo: u.pseudo,
+      label: u.label,
+      // invitation envoyée pour le mot de passe provisoire en cours (sans objet une fois le mot de passe choisi)
+      inviteSentAt: u.must_change_password === 1 ? u.invite_sent_at : null,
       role: u.role,
       active: u.active === 1,
       mustChangePassword: u.must_change_password === 1,
@@ -255,17 +284,18 @@ adminRoutes.get("/sessions/:id/members", async (c) => {
   await loadSession(db, id);
   const rows = await db
     .prepare(
-      `SELECT sm.user_id, u.phone, u.pseudo, sm.joined_at, sm.left_at, u.must_change_password, sm.initial_points
+      `SELECT sm.user_id, u.phone, u.pseudo, u.label, sm.joined_at, sm.left_at, u.must_change_password, sm.initial_points
          FROM session_members sm JOIN users u ON u.id = sm.user_id
         WHERE sm.session_id = ? ORDER BY sm.joined_at, sm.user_id`,
     )
     .bind(id)
-    .all<{ user_id: number; phone: string; pseudo: string | null; joined_at: string; left_at: string | null; must_change_password: number; initial_points: number }>();
+    .all<{ user_id: number; phone: string; pseudo: string | null; joined_at: string; left_at: string | null; must_change_password: number; initial_points: number; label: string | null }>();
   return c.json(
     rows.results.map((m) => ({
       userId: m.user_id,
       phone: m.phone,
       pseudo: m.pseudo,
+      label: m.label,
       joinedAt: m.joined_at,
       leftAt: m.left_at,
       neverLoggedIn: m.must_change_password === 1,

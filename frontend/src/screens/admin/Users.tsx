@@ -7,6 +7,7 @@ import { useAsync } from "../../lib/hooks";
 import { accountInviteMessage } from "../../lib/invite";
 import type { AdminUser, CreateUserResponse, ResetPasswordResponse, UserInvite } from "../../lib/types";
 import { AdminLayout } from "./AdminLayout";
+import { PlayerName } from "./PlayerName";
 import { Volet, type VoletData } from "./Volet";
 
 const errText = (e: unknown) =>
@@ -25,7 +26,10 @@ export function Users() {
   const users = useAsync(() => api<AdminUser[]>("GET", "/admin/users"), []);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<AdminUser | null>(null);
-  const [volet, setVolet] = useState<VoletData | null>(null);
+  const [volet, setVolet] = useState<(VoletData & { userId: number }) | null>(null);
+  const [label, setLabel] = useState("");
+  const [renaming, setRenaming] = useState<AdminUser | null>(null);
+  const [newLabel, setNewLabel] = useState("");
   const [creating, setCreating] = useState(false);
   const [phone, setPhone] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
@@ -52,10 +56,15 @@ export function Users() {
     setBusy(true);
     setCreateError(null);
     try {
-      const r = await api<CreateUserResponse>("POST", "/admin/users", { phone: phone.trim() });
+      const r = await api<CreateUserResponse>("POST", "/admin/users", {
+        phone: phone.trim(),
+        ...(label.trim() ? { label: label.trim() } : {}),
+      });
       setCreating(false);
       setPhone("");
+      setLabel("");
       setVolet({
+        userId: r.user.id,
         phone: r.user.phone,
         password: r.password,
         title: "Parieur créé",
@@ -75,6 +84,7 @@ export function Users() {
     void run(async () => {
       const inv = await api<UserInvite>("GET", `/admin/users/${u.id}/invite`);
       setVolet({
+        userId: u.id,
         phone: inv.phone,
         password: inv.password,
         title: "Invitation à envoyer",
@@ -91,12 +101,37 @@ export function Users() {
       const r = await api<ResetPasswordResponse>("POST", `/admin/users/${u.id}/reset-password`);
       const sessions = u.sessions ?? [];
       setVolet({
+        userId: u.id,
         phone: u.phone,
         password: r.password,
         title: "Nouveau mot de passe",
         note: "Mot de passe provisoire : l'ancien ne fonctionne plus.",
         message: accountInviteMessage({ password: r.password, sessions }),
       });
+      users.reload();
+    });
+  };
+
+  /** Message copié ou partagé : l'invitation est notée comme envoyée (pastille sur la carte). */
+  const markSent = (userId: number) => {
+    void api("POST", `/admin/users/${userId}/invite-sent`)
+      .then(() => users.reload())
+      .catch(() => undefined);
+  };
+
+  const openRename = (u: AdminUser) => {
+    setMenu(null);
+    setNewLabel(u.label ?? "");
+    setRenaming(u);
+  };
+
+  const saveRename = async (ev: Event) => {
+    ev.preventDefault();
+    if (!renaming) return;
+    const u = renaming;
+    await run(async () => {
+      await api("PATCH", `/admin/users/${u.id}`, { label: newLabel.trim() === "" ? null : newLabel.trim() });
+      setRenaming(null);
       users.reload();
     });
   };
@@ -130,15 +165,20 @@ export function Users() {
           return (
             <li key={u.id} class={`card admin-member${u.active ? "" : " left"}`}>
               <div class="admin-member-main">
-                <strong class="ellipsis">{u.pseudo ?? "—"}</strong>
-                {u.mustChangePassword && <span class="admin-tag">jamais connecté</span>}
+                <PlayerName pseudo={u.pseudo} label={u.label} />
+                {u.mustChangePassword &&
+                  (u.inviteSentAt ? (
+                    <span class="admin-tag sent">📨 invitation envoyée le {new Date(u.inviteSentAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}</span>
+                  ) : (
+                    <span class="admin-tag todo">invitation à envoyer</span>
+                  ))}
                 {!u.active && <span class="admin-tag">désactivé</span>}
                 {u.role === "admin" && <span class="admin-tag">admin</span>}
                 <div class="muted ellipsis">
                   {maskPhone(u.phone)} · {sessions.length > 0 ? sessions.map((s) => s.name).join(", ") : "aucune session"}
                 </div>
               </div>
-              <button type="button" class="admin-more" aria-label={`Actions ${u.pseudo ?? u.phone}`} onClick={() => setMenu(u)}>
+              <button type="button" class="admin-more" aria-label={`Actions ${u.pseudo ?? u.label ?? u.phone}`} onClick={() => setMenu(u)}>
                 ⋯
               </button>
             </li>
@@ -150,7 +190,7 @@ export function Users() {
         {menu && (
           <>
             <p class="muted">
-              {menu.pseudo ?? "—"} · {maskPhone(menu.phone)}
+              {menu.pseudo ?? menu.label ?? "—"} · {maskPhone(menu.phone)}
             </p>
             <ul class="sheet-list">
               <li>
@@ -165,6 +205,13 @@ export function Users() {
                   </p>
                 )}
               </li>
+              {menu.pseudo === null && (
+                <li>
+                  <button type="button" class="sheet-item" disabled={busy} onClick={() => openRename(menu)}>
+                    ✏️ Nom provisoire
+                  </button>
+                </li>
+              )}
               <li>
                 <button type="button" class="sheet-item" disabled={busy} onClick={() => reset(menu)}>
                   🔑 Réinitialiser le mot de passe
@@ -196,14 +243,33 @@ export function Users() {
               }}
             />
           </label>
-          <p class="muted">Un mot de passe provisoire est généré ; il le changera à sa première connexion.</p>
+          <label>
+            Nom provisoire (pour toi, facultatif)
+            <input type="text" maxLength={30} placeholder="ex. Jean du foot" value={label} onInput={(ev) => setLabel((ev.target as HTMLInputElement).value)} />
+          </label>
+          <p class="muted">
+            Un mot de passe provisoire est généré ; il le changera à sa première connexion et choisira alors son pseudo.
+          </p>
           {createError && <p class="form-error">{createError}</p>}
           <button type="submit" class="btn" disabled={busy || phone.trim() === ""}>
             Créer le compte
           </button>
         </form>
       </Sheet>
-      <Volet data={volet} onClose={() => setVolet(null)} />
+      <Sheet open={renaming !== null} onClose={() => setRenaming(null)}>
+        <form class="form" onSubmit={saveRename}>
+          <h2>Nom provisoire</h2>
+          <p class="muted">Visible de toi seulement, jusqu'à ce que le joueur choisisse son pseudo.</p>
+          <label>
+            Nom provisoire
+            <input type="text" maxLength={30} value={newLabel} onInput={(ev) => setNewLabel((ev.target as HTMLInputElement).value)} />
+          </label>
+          <button type="submit" class="btn" disabled={busy}>
+            Enregistrer
+          </button>
+        </form>
+      </Sheet>
+      <Volet data={volet} onClose={() => setVolet(null)} onSent={() => volet && markSent(volet.userId)} />
     </AdminLayout>
   );
 }

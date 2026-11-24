@@ -332,3 +332,50 @@ it("Session : effacement annulé, rien n'est envoyé", async () => {
   fireEvent.click(screen.getByRole("button", { name: "🗑 Effacer la session" }));
   expect(calls.some((c) => c.key === "DELETE /admin/sessions/5")).toBe(false);
 });
+
+it("Parieurs : nom provisoire à la création, affiché en attendant le pseudo", async () => {
+  handlers["GET /admin/users"] = () => json(200, USERS);
+  handlers["POST /admin/users"] = () => json(201, { user: { id: 10, phone: "+33600000010", label: "Jean du foot" }, password: "K7PM" });
+  open("#/admin/users");
+  fireEvent.click(await screen.findByRole("button", { name: "+ Nouveau parieur" }));
+  fireEvent.input(await screen.findByLabelText("Numéro de téléphone"), { target: { value: "0600000010" } });
+  fireEvent.input(screen.getByLabelText(/Nom provisoire/), { target: { value: " Jean du foot " } });
+  fireEvent.click(screen.getByRole("button", { name: "Créer le compte" }));
+  await screen.findByText("K7PM");
+  expect(calls.find((c) => c.key === "POST /admin/users")?.body).toEqual({ phone: "0600000010", label: "Jean du foot" });
+});
+
+it("Parieurs : pastilles « invitation à envoyer » / « envoyée » ; copier le message la note comme envoyée", async () => {
+  let list = USERS.map((u) => (u.id === 3 ? { ...u, label: "Jean", inviteSentAt: null } : u.id === 8 ? { ...u, inviteSentAt: "2026-11-24T10:00:00Z" } : u));
+  handlers["GET /admin/users"] = () => json(200, list);
+  handlers["GET /admin/users/3/invite"] = () => json(200, { phone: "+33622222222", password: "Prov42", sessions: [] });
+  handlers["POST /admin/users/3/invite-sent"] = () => {
+    list = list.map((u) => (u.id === 3 ? { ...u, inviteSentAt: "2026-11-24T12:00:00Z" } : u));
+    return new Response(null, { status: 204 });
+  };
+  vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn(async () => {}) } });
+  open("#/admin/users");
+  const jean = await screen.findByText("Jean");
+  expect(jean.className).toContain("player-label"); // nom provisoire en italique
+  const card = jean.closest("li")!;
+  expect(card.textContent).toContain("invitation à envoyer");
+  expect(screen.getByText(/invitation envoyée le 24\/11/)).toBeTruthy(); // compte n° 8
+  fireEvent.click(screen.getByRole("button", { name: "Actions Jean" }));
+  fireEvent.click(await screen.findByRole("button", { name: "📨 Envoyer l'invitation" }));
+  await screen.findByText("Prov42");
+  fireEvent.click(screen.getByRole("button", { name: "📋 Copier le message" }));
+  await waitFor(() => expect(calls.some((c) => c.key === "POST /admin/users/3/invite-sent")).toBe(true));
+  await waitFor(() => expect(screen.getByText("Jean").closest("li")!.textContent).toContain("invitation envoyée"));
+});
+
+it("Parieurs : modifier le nom provisoire d'un compte sans pseudo", async () => {
+  handlers["GET /admin/users"] = () => json(200, USERS);
+  handlers["PATCH /admin/users/8"] = () => json(200, { id: 8, label: "Léo" });
+  open("#/admin/users");
+  await screen.findByText("Zed");
+  fireEvent.click(screen.getByRole("button", { name: "Actions +33688888888" }));
+  fireEvent.click(await screen.findByRole("button", { name: "✏️ Nom provisoire" }));
+  fireEvent.input(await screen.findByLabelText("Nom provisoire"), { target: { value: "Léo" } });
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(calls.find((c) => c.key === "PATCH /admin/users/8")?.body).toEqual({ label: "Léo" }));
+});

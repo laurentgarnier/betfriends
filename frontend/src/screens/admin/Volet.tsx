@@ -3,12 +3,14 @@ import { showToast } from "../../components/Toast";
 
 export type VoletData = { phone: string; password?: string; message: string; title?: string; note?: string };
 
-export function Volet({ data, onClose }: { data: VoletData | null; onClose: () => void }) {
+/** onSent : appelé quand le message a été copié ou partagé (l'invitation est considérée envoyée). */
+export function Volet({ data, onClose, onSent }: { data: VoletData | null; onClose: () => void; onSent?: () => void }) {
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(data!.message);
       showToast("Message copié");
+      onSent?.();
     } catch {
       showToast("Copie impossible", "error");
     }
@@ -16,6 +18,7 @@ export function Volet({ data, onClose }: { data: VoletData | null; onClose: () =
   const share = async () => {
     try {
       await navigator.share({ text: data!.message });
+      onSent?.();
     } catch {
       // partage annulé
     }

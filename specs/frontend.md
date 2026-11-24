@@ -131,6 +131,7 @@ Rappel des règles d'interaction :
   8   =  🏮 Tonio       231     1    38  -181     ← lanterne rouge : fond rouge pâle
   8      Paul parti     120     1    40  -292     ← parti : grisé
 ```
+- Bandeau lanterne rouge : tout son contenu centré.
 - Ordre : bandeau lanterne rouge → tableau. La liste s'ouvre centrée sur ma ligne.
 - Colonnes : rang (pastille or pour le 1er ; ex æquo au même rang), évolution depuis la dernière journée complète (▲2 / ▼1 / =), joueur, **Pts**, **Exacts** (scores exacts), **1N2** (nombre de bons résultats), **Écart** (points de retard sur le 1er). Légende sous le tableau.
 - **Ma ligne** : cadre orange, pseudo en gras et pastille « toi », sans fond. **Lanterne rouge** : fond rouge pâle, 🏮 devant le pseudo, pseudo et points en rouge. Si je suis la lanterne rouge, les deux se cumulent.
@@ -211,8 +212,8 @@ Notification : titre « BetFriends », texte « La journée 14 commence demain �
 - Bouton « Créer la session », puis accès aux parieurs de la session.
 
 **Parieurs** (gestion des comptes, depuis « Tous les parieurs »)
-- Bouton « + Nouveau parieur » : saisie du numéro → compte créé avec un mot de passe provisoire ; volet « Parieur créé » (mot de passe en gros, message d'invitation, rappel : l'affecter à une session puis lui envoyer l'invitation).
-- Liste des comptes : pseudo (ou « — »), étiquettes « jamais connecté » / « désactivé » / « admin », numéro masqué, sessions en cours (ou « aucune session ») ; menu ⋯ :
+- Bouton « + Nouveau parieur » : saisie du numéro et d'un **nom provisoire** facultatif (visible de l'admin seulement, en italique, jusqu'à ce que le joueur choisisse son pseudo ; modifiable par ⋯ → « ✏️ Nom provisoire ») → compte créé avec un mot de passe provisoire ; volet « Parieur créé » (mot de passe en gros, message d'invitation, rappel : l'affecter à une session puis lui envoyer l'invitation).
+- Liste des comptes : pseudo (ou nom provisoire, ou « — »), étiquettes « désactivé » / « admin », numéro masqué, sessions en cours (ou « aucune session »). Tant que le joueur ne s'est pas connecté : pastille rouge **« invitation à envoyer »**, ou **« 📨 invitation envoyée le JJ/MM »** dès que le message a été copié ou partagé depuis le volet (création, envoi ou réinitialisation) ; une réinitialisation remet la pastille à « à envoyer ». Menu ⋯ :
   - **📨 Envoyer l'invitation** : message « lien de l'appli + identifiant + **le même mot de passe provisoire** (celui de la création ou de la dernière réinitialisation) + ses sessions ». Indisponible (grisé, avec l'explication) dès que le joueur a choisi son mot de passe, ou pour un compte créé avant la conservation du mot de passe provisoire : réinitialiser d'abord ;
   - **🔑 Réinitialiser le mot de passe** (après confirmation) : nouveau mot de passe provisoire, volet d'invitation ; l'envoi d'invitation redevient possible ;
   - **Désactiver / Réactiver le compte**.
