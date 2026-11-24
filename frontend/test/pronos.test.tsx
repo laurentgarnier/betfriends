@@ -470,6 +470,15 @@ it("case vide : rien à sélectionner", async () => {
   expect(lens.value).toBe("");
 });
 
+it("club suivi à l'extérieur : l'étoile est devant le club suivi, pas devant celui qui reçoit", async () => {
+  handlers["GET /me"] = () => json(200, { ...ME, favorites: [{ competitionCode: "FL1", teamId: 101 }] }); // Lyon
+  open();
+  const row = (await screen.findByText("Lyon")).closest(".match-row") as HTMLElement;
+  expect(row.className).toContain("fav");
+  expect(row.querySelector(".mr-name.away")!.textContent).toBe("⭐Lyon");
+  expect(row.querySelector(".mr-name.home")!.textContent).toBe("Lens");
+});
+
 it("compteurs de pronos et de X2", async () => {
   const nine = Array.from({ length: 9 }, (_, i) => ({ ...M10, id: 200 + i, home: team(300 + i, `Dom${i}`), away: team(400 + i, `Ext${i}`) }));
   handlers["GET /sessions/1/matchdays/14"] = () => json(200, view(nine));

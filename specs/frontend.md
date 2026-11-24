@@ -90,7 +90,7 @@
   │               voir les pronos des autres          │
   ╰─────────────────────────────────────────────────╯
 ```
-- **Carte** par match (fond carte, bordure fine, coins 14 px, 8 px entre deux cartes) ; club suivi : fond jaune pâle + ⭐ devant le nom du club qui reçoit.
+- **Carte** par match (fond carte, bordure fine, coins 14 px, 8 px entre deux cartes) ; club suivi : fond jaune pâle + ⭐ devant le nom du club suivi (qu'il reçoive ou se déplace).
 - **Colonne de gauche** (≈ 38 px) : le **joker X2** en haut (pastille 36×28 : or « X2 » quand il est posé — toucher pour le retirer ; **or pâle** (fond jaune pâle, pointillés) tant qu'il est seulement disponible — toucher pour le poser ; emplacement invisible sinon, pour garder l'alignement), et dessous, centrée dans la hauteur restante, l'heure `HH:MM`, la pastille rouge du direct avec la minute, ou « Terminé ».
 - **Ligne 1** : blason du club qui reçoit (46 px), au centre les deux cases de score de même hauteur (44×46, chiffre 20 px ; vides : fond gris et « – » ; remplies : fond orange pâle), blason du visiteur. Match verrouillé : le score réel en gros à la place des cases (rouge en direct).
 - **Ligne 2**, sous chaque blason : pastilles de forme (5 derniers matchs, V vert / N gris / D rouge, la plus récente à droite) puis **rang au classement entre parenthèses**, ex. « (3) » ; rien si inconnus. Au centre, sur cette même ligne : les issues **1 / N / 2**, chacune au-dessus de sa cote.

@@ -345,7 +345,7 @@ export function MatchRow({
       <TeamMeta side="home" form={forms?.get(match.home.id)} rank={ranks?.get(match.home.id)} />
       <TeamMeta side="away" form={forms?.get(match.away.id)} rank={ranks?.get(match.away.id)} />
       <span class="mr-name home">
-        {fav && (
+        {match.home.id === favTeamId && (
           <span class="mr-fav" aria-hidden="true">
             ⭐
           </span>
@@ -385,7 +385,15 @@ export function MatchRow({
           {odd("2", pot?.away)}
         </ul>
       )}
-      <span class="mr-name away">{match.away.shortName ?? match.away.name}</span>
+      {/* l'étoile se place devant le club suivi, qu'il reçoive ou se déplace */}
+      <span class="mr-name away">
+        {match.away.id === favTeamId && (
+          <span class="mr-fav" aria-hidden="true">
+            ⭐
+          </span>
+        )}
+        {match.away.shortName ?? match.away.name}
+      </span>
       {(alsoFor.length > 0 || status) && (
         <div class="mr-notes">
           {status && <span class={`mr-status ${status.kind}`}>{status.text}</span>}
