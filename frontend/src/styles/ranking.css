@@ -29,7 +29,10 @@
 .rank-table .c-rank { width: 34px; text-align: center; padding-left: 6px; }
 .rank-table .c-evo { width: 30px; text-align: left; padding-left: 0; }
 .rank-table .c-name { text-align: left; max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.rank-table .c-pts { font-weight: 800; font-size: 0.95rem; }
+/* noms des parieurs plus gros que le reste du tableau, pour qu'ils ressortent */
+.rank-table .c-name .rank-name { font-size: 1rem; font-weight: 600; }
+.rank-table td { padding-top: 10px; padding-bottom: 10px; }
+.rank-table .c-pts { font-weight: 800; font-size: 1rem; }
 .rank-table .c-gap { color: var(--muted); }
 .rank-badge {
   display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 4px;
