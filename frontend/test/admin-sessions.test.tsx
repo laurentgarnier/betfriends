@@ -314,7 +314,7 @@ it("Session : le menu d'un membre ne garde que le score de départ et le retrait
 it("Session : effacer après l'avertissement ramène à l'accueil admin", async () => {
   members();
   handlers["DELETE /admin/sessions/5"] = () => new Response(null, { status: 204 });
-  const confirmFn = vi.fn(() => true);
+  const confirmFn = vi.fn((_message?: string) => true);
   vi.stubGlobal("confirm", confirmFn);
   open("#/admin/sessions/5");
   await screen.findByText("Zed");
