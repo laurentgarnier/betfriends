@@ -4,6 +4,7 @@ import { FixtureRow } from "../components/FixtureRow";
 import { FormDots } from "../components/FormDots";
 import { Layout } from "../components/Layout";
 import { PullToRefresh } from "../components/PullToRefresh";
+import { SwipeNav } from "../components/SwipeNav";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useAsync } from "../lib/hooks";
@@ -49,6 +50,11 @@ function Matchdays({ code, favTeamId, asked }: { code: string; favTeamId: number
 
   return (
     <PullToRefresh onRefresh={data.reload}>
+      {/* glisser à gauche / à droite : journée suivante / précédente, comme dans Pronos */}
+      <SwipeNav
+        onPrev={md !== null && md > 1 ? () => go(md - 1) : undefined}
+        onNext={md !== null && md < matchdaysOf(code) ? () => go(md + 1) : undefined}
+      >
       {md !== null && (
         <div class="md-bar rank-md">
           <button type="button" class="md-nav" aria-label="Journée précédente" disabled={md <= 1} onClick={() => go(md - 1)}>
@@ -73,6 +79,7 @@ function Matchdays({ code, favTeamId, asked }: { code: string; favTeamId: number
           ))}
         </ul>
       )}
+      </SwipeNav>
     </PullToRefresh>
   );
 }

@@ -111,6 +111,27 @@ it("journées : › désactivé à la dernière journée du championnat (34 en L
   expect((screen.getByLabelText("Journée suivante") as HTMLButtonElement).disabled).toBe(true);
 });
 
+const swipe = (el: Element, fromX: number, toX: number) => {
+  fireEvent.touchStart(el, { touches: [{ clientX: fromX, clientY: 300 }] });
+  fireEvent.touchMove(el, { touches: [{ clientX: (fromX + toX) / 2, clientY: 302 }] });
+  fireEvent.touchEnd(el, { changedTouches: [{ clientX: toX, clientY: 304 }] });
+};
+
+it("journées : glisser à gauche → journée suivante, à droite → précédente ; rien au-delà de la 34e", async () => {
+  open("#/competition");
+  await screen.findByText("Club2");
+  swipe(document.querySelector(".swipe-nav")!, 300, 120);
+  expect(location.hash).toBe("#/competition?tab=matchdays&matchday=14");
+  await screen.findByText("Journée 14");
+  swipe(document.querySelector(".swipe-nav")!, 100, 280);
+  expect(location.hash).toBe("#/competition?tab=matchdays&matchday=13");
+  handlers["/competitions/FL1/matches?matchday=34"] = () => json(200, { matchday: 34, matches: [] });
+  location.hash = "#/competition?tab=matchdays&matchday=34";
+  await screen.findByText("Journée 34");
+  swipe(document.querySelector(".swipe-nav")!, 300, 120);
+  expect(location.hash).toBe("#/competition?tab=matchdays&matchday=34");
+});
+
 it("journées : une journée au-delà du championnat est ignorée", async () => {
   open("#/competition?tab=matchdays&matchday=35");
   await screen.findByText("Journée 13");
