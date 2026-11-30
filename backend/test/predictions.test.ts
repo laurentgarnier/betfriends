@@ -161,7 +161,7 @@ describe("pronostics et X2", () => {
     await env.DB.prepare("UPDATE matches SET kickoff_utc = ? WHERE id = ?").bind(nowPlus(-5), m).run();
     const after = await json(await api(`/sessions/${sid}/matchdays/1`, {}, alice));
     expect(after.matches[0].locked).toBe(true);
-    expect(after.matches[0].others).toEqual([{ pseudo: "bob", home: 2, away: 2 }]);
+    expect(after.matches[0].others).toEqual([{ pseudo: "bob", home: 2, away: 2, points: null, x2: false }]);
   });
 
   it("vue journée : équipes, cotes, potentiel, X2, accès", async () => {

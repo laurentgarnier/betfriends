@@ -302,3 +302,7 @@ button.session-pick {
   padding: 8px;
   font-size: 0.85rem;
 }
+/* Glissement horizontal entre journées : le défilement vertical reste au navigateur */
+.swipe-nav {
+  touch-action: pan-y;
+}

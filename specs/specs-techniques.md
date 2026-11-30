@@ -479,6 +479,7 @@ Base : `https://betfriends-api.<compte>.workers.dev`. JSON en entrée et en sort
 | `POST /auth/login` | public | `{phone, password}` → `{token, user}`. Échecs comptés ; 5 échecs → `423` pendant 15 min. |
 | `POST /auth/logout` | joueur | Révoque le jeton courant. |
 | `POST /auth/reset-request` | public | `{phone}` → toujours `204` (ne révèle pas si le numéro existe). Max 3 demandes / 24 h / numéro. |
+| `GET /sessions/{id}/matchdays/{n}` (match commencé) | membre | `others` : tous les membres de la session au coup d'envoi sauf moi, `{pseudo, home, away, points: {total, provisional} | null, x2}` — sans prono : `home`/`away` nuls ; points lus dans `match_points` (provisoires pendant le match). |
 | `GET /me` | joueur | Profil, sessions, clubs suivis, `must_change_password`. Chaque session porte `left` (quittée) et `closed` (terminée). |
 | `PATCH /me` | joueur | `{pseudo?, password?, current_password?}`. Le changement initial de mot de passe ne demande pas l'ancien si `must_change_password = 1`. |
 | `PUT /me/favorites/{competition}` | joueur | `{team_id}` ou `null`. |

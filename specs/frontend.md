@@ -24,6 +24,7 @@
 ## 2. Navigation
 
 ✅ Barre d'onglets fixée en bas d'écran, toujours visible (5 onglets, + un 6ᵉ « Admin » en dernier pour l'admin) + en-tête **à plat** (sans bande de couleur) avec le **sélecteur de session** (▾ masqué si une seule session) et l'accès au profil par un avatar rond aux initiales du pseudo (deux premières lettres, en majuscules).
+- ✅ **Haut de page** : chaque changement d'écran, de journée ou d'onglet ramène en haut de la page (en-tête, onglets visibles).
 - ✅ **Sélecteur de session** (en-tête, volet affiché au-dessus de la barre d'onglets) : seules les sessions **en cours** sont proposées (ni terminées, ni quittées), sauf aux écrans **Classement** et **Stats** qui proposent aussi les sessions **terminées** (étiquette « terminée », et « · terminée » sous le nom dans l'en-tête). Une session terminée choisie au Classement n'est pas reprise ailleurs : les autres écrans affichent la session en cours la plus récente.
 
 ```
@@ -97,12 +98,15 @@
 - **Ligne 2**, sous chaque blason : pastilles de forme (5 derniers matchs, V vert / N gris / D rouge, la plus récente à droite) puis **rang au classement entre parenthèses**, ex. « (3) » ; rien si inconnus. Au centre, sur cette même ligne : les issues **1 / N / 2**, chacune au-dessus de sa cote.
 - **Ligne 3** : nom de chaque club sous son blason (17 px, gras ; nom affiché choisi par l'admin, sinon nom court, tronqué par « … ») et, au centre sous les cases :
   - match non verrouillé : les cotes en points `21 pts` · `33 pts` · `34 pts` (« – » si inconnues), chacune sous son issue 1 / N / 2 de la ligne 2 ; l'issue de mon prono enregistré s'allume (issue et cote sur un même fond orange pâle, gras) ;
-  - match verrouillé : « 🔒 Ton prono 2-0 · +34 pts » (+ « provisoires » tant que le match n'est pas terminé, « pas de prono » sinon) et le lien « voir les pronos des autres ».
+  - match verrouillé : **mon prono au centre**, sous le score réel : « TON PRONO », le score dans une case orange, puis ses points (« +34 pts », « provisoires » tant que le match n'est pas terminé, « 0 pt ») ; « pas de prono » sinon. Sous la carte, sur toute sa largeur, le bouton **« 👥 Voir les pronos des autres (N) › »**.
+- **Pronos des autres** (volet) : score en cours (et minute), puis un tableau Joueur / Prono / Points de tous les joueurs de la session (moi compris, marqué « toi »), triés du plus au moins de points ; **points selon le score actuel** (« Points provisoires selon le score actuel » pendant le match), pastille **X2** pour ceux qui l'ont posé sur ce match (révélé une fois le match commencé), joueurs sans prono en bas (« pas de prono »).
 - Sous la ligne 3 : « compte aussi pour : … » et les messages d'état (« ✓ enregistré », erreurs).
 - Barre de journée : « Journée 14 · x/9 pronos » pour repérer les oublis, flèches ‹ ›.
 - **Compteur de bonus X2** dans l'en-tête, collé à l'avatar, sur l'écran Pronos seulement : bloc or « X2 » / « reste 2/3 » ; bloc gris à contour quand il n'en reste plus (« reste 0/3 »).
 
 Rappel des règles d'interaction :
+- **Navigation entre journées** : flèches ‹ › ou **glissement horizontal** (vers la gauche : journée suivante ; vers la droite : précédente). Un geste nettement vertical, trop court (< 60 px) ou commencé sur une case de score est ignoré. Même geste sur l'onglet Journée du Classement.
+- **Rafraîchissement** : à l'heure exacte du coup d'envoi, la ligne se verrouille sur le téléphone (plus de saisie) et la journée est rechargée ; au retour dans l'appli (arrière-plan, veille), rechargement immédiat si les données ont plus de 30 s ; pendant le direct, rechargement toutes les 60 s et « Mis à jour à HH:MM · scores du direct toutes les 5 min » sous la barre de journée ; tirer pour rafraîchir. Le cache hors ligne ne sert que si le réseau échoue (jamais par lenteur).
 - Saisie par deux champs numériques (clavier numérique), enregistrement automatique à la sortie de la ligne (pas de bouton « Valider » global), confirmation discrète « ✓ enregistré ».
 - **Effacer un prono** : vider une case (ou les deux) d'un prono enregistré puis quitter la ligne supprime le prono (« ✓ prono effacé ») ; le match ne compte plus dans « x/9 pronos ». Retaper la case sans quitter la ligne n'est qu'une modification.
 - **Saut automatique** : dès qu'un chiffre est tapé dans une case vide (ou sélectionnée), le curseur passe à la case suivante — extérieur, puis domicile du match ouvert suivant, ce qui enregistre la ligne quittée. Pour un score à deux chiffres, on revient sur la case et on la touche une 2e fois : le second chiffre s'ajoute et ne fait pas sauter.
@@ -133,7 +137,7 @@ Rappel des règles d'interaction :
   8      Paul parti     120     1    40  -292     ← parti : grisé
 ```
 - Bandeau lanterne rouge : tout son contenu centré.
-- Ordre : bandeau lanterne rouge → tableau. La liste s'ouvre centrée sur ma ligne.
+- Ordre : bandeau lanterne rouge → tableau. L'écran s'ouvre en haut (onglets et bandeau visibles).
 - Colonnes : rang (pastille or pour le 1er ; ex æquo au même rang), évolution depuis la dernière journée complète (▲2 / ▼1 / =), joueur, **Pts**, **Exacts** (scores exacts), **1N2** (nombre de bons résultats), **Écart** (points de retard sur le 1er). Légende sous le tableau.
 - Noms des parieurs en 16 px gras (plus gros que les chiffres), tronqués par « … » s'ils sont trop longs.
 - **Ma ligne** : cadre orange, pseudo en gras et pastille « toi », sans fond. **Lanterne rouge** : fond rouge pâle, 🏮 devant le pseudo, pseudo et points en rouge. Si je suis la lanterne rouge, les deux se cumulent.

@@ -352,3 +352,152 @@ button.x2-pill {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Match verrouillé : mon prono au centre, sous le score réel */
+.mr-mine {
+  grid-column: 3;
+  grid-row: 2 / 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 100px;
+}
+.mr-mine-l {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.mr-mine-s {
+  padding: 2px 10px;
+  border-radius: 9px;
+  border: 1.5px solid var(--accent);
+  background: var(--score-fill);
+  color: var(--score-fill-text);
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.mr-mine-p {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.mr-mine-p.zero {
+  color: var(--muted);
+}
+.mr-mine-none {
+  font-size: 12px;
+  color: var(--muted);
+}
+/* bouton « pronos des autres » sur toute la largeur de la carte */
+.mr-others {
+  grid-column: 1 / 5;
+  margin-top: 4px;
+  min-height: 38px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  background: transparent;
+  border: 1.5px solid var(--accent);
+  border-radius: 10px;
+  cursor: pointer;
+}
+/* Volet des pronos des autres */
+.others {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.others-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.others-head h2 {
+  min-width: 0;
+}
+.others-score {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+.others-score.live {
+  color: var(--danger);
+}
+.others-note {
+  margin: 0;
+  font-size: 0.8rem;
+}
+.others-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+.others-table th {
+  padding: 6px 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: right;
+}
+.others-table td {
+  padding: 8px 4px;
+  text-align: right;
+  border-top: 1px solid var(--border);
+  white-space: nowrap;
+}
+.others-table .c-name {
+  text-align: left;
+  max-width: 0;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.others-table .c-name .ellipsis {
+  font-weight: 600;
+}
+.others-table .c-pr {
+  text-align: center;
+  font-weight: 700;
+}
+.others-table .c-pts {
+  font-weight: 800;
+}
+.others-table .c-pts.ok {
+  color: var(--accent);
+}
+.others-table tr.me td {
+  background: var(--accent-soft);
+}
+.others-table .you-tag {
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+.x2-mini {
+  margin-left: 5px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--gold);
+  color: var(--on-gold);
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+.md-updated {
+  margin: -2px 12px 6px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}

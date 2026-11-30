@@ -43,7 +43,14 @@ function Placeholder({ title }: { title: string }) {
 
 function Routes() {
   const { me, loading } = useAuth();
-  const { path } = useRoute();
+  const { path, query } = useRoute();
+  // Chaque changement d'écran (ou de journée, d'onglet) repart du haut de la page : en-tête, onglets et
+  // barre de journée visibles sans avoir à remonter.
+  const where = `${path}?${query.toString()}`;
+  useEffect(() => {
+    const el = document.scrollingElement ?? document.documentElement;
+    el.scrollTop = 0;
+  }, [where]);
   const join = matchPath("/join/:code", path);
   const isPublic = path === "/login" || path === "/reset" || join !== null;
   const stats = matchPath("/stats/:userId", path);

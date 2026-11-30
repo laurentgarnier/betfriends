@@ -264,17 +264,28 @@ sessionRoutes.get("/:id/matchdays/:n", async (c) => {
       locked,
     };
     if (locked) {
+      // tous les membres de la session au coup d'envoi (avec ou sans prono), leurs points (provisoires
+      // pendant le match, selon le score actuel) et leur X2 sur ce match, révélé puisque le match a commencé
       const others = await db
         .prepare(
-          `SELECT u.pseudo, p.home, p.away FROM predictions p
-             JOIN session_members sm ON sm.user_id = p.user_id AND sm.session_id = ?
-             JOIN users u ON u.id = p.user_id
-            WHERE p.match_id = ? AND p.user_id != ? AND sm.joined_at <= ? AND (sm.left_at IS NULL OR sm.left_at > ?)
-            ORDER BY u.pseudo, u.id`,
+          `SELECT COALESCE(u.pseudo, u.label) AS pseudo, p.home, p.away, mp.total, mp.provisional,
+                  EXISTS (SELECT 1 FROM x2_uses x WHERE x.session_id = sm.session_id AND x.user_id = sm.user_id AND x.match_id = ?) AS x2
+             FROM session_members sm
+             JOIN users u ON u.id = sm.user_id
+             LEFT JOIN predictions p ON p.match_id = ? AND p.user_id = sm.user_id
+             LEFT JOIN match_points mp ON mp.match_id = ? AND mp.session_id = sm.session_id AND mp.user_id = sm.user_id
+            WHERE sm.session_id = ? AND sm.user_id != ? AND sm.joined_at <= ? AND (sm.left_at IS NULL OR sm.left_at > ?)
+            ORDER BY COALESCE(u.pseudo, u.label), u.id`,
         )
-        .bind(s.id, r.id, user.id, r.kickoff_utc, r.kickoff_utc)
-        .all<{ pseudo: string | null; home: number; away: number }>();
-      out.others = others.results;
+        .bind(r.id, r.id, r.id, s.id, user.id, r.kickoff_utc, r.kickoff_utc)
+        .all<{ pseudo: string | null; home: number | null; away: number | null; total: number | null; provisional: number | null; x2: number }>();
+      out.others = others.results.map((o) => ({
+        pseudo: o.pseudo,
+        home: o.home,
+        away: o.away,
+        points: o.total === null ? null : { total: o.total, provisional: o.provisional === 1 },
+        x2: o.x2 === 1,
+      }));
     }
     if (r.pts_total !== null) out.myPoints = { total: r.pts_total, provisional: r.pts_prov === 1 };
     matches.push(out);

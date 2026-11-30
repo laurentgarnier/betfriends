@@ -122,6 +122,23 @@ describe("classements, stats et direct", () => {
     expect(r.lanterne.pseudo === null || typeof r.lanterne.pseudo === "string").toBe(true);
   });
 
+  it("pronos des autres pendant le match : points provisoires selon le score actuel, X2 révélé, membres sans prono", async () => {
+    const m = await match(1, nowPlus(-30));
+    await pred(alice.id, m, 1, 0);
+    await pred(bob.id, m, 2, 0);
+    await x2(sid, bob.id, m);
+    await score(admin, m, 1, 0, "LIVE"); // alice et bob ont la bonne issue ; carol n'a pas pronostiqué
+    const view = await json(await api(`/sessions/${sid}/matchdays/1`, {}, alice.token));
+    const others = view.matches[0].others as { pseudo: string; home: number | null; points: { total: number; provisional: boolean } | null; x2: boolean }[];
+    const bobRow = others.find((o) => o.pseudo === "bob")!;
+    const carolRow = others.find((o) => o.pseudo === "carol")!;
+    expect(bobRow).toMatchObject({ home: 2, away: 0, x2: true });
+    expect(bobRow.points!.provisional).toBe(true);
+    expect(bobRow.points!.total).toBeGreaterThan(0);
+    expect(carolRow).toMatchObject({ home: null, away: null, x2: false });
+    expect(others.some((o) => o.pseudo === "alice")).toBe(false); // pas moi
+  });
+
   it("stats : participation, exacts par rareté, X2 utilisés", async () => {
     const A = await match(1, nowPlus(-5000), 1, 2);
     const B = await match(2, nowPlus(-3000), 3, 1);

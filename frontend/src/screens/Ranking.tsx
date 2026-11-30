@@ -2,6 +2,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { EmptyState } from "../components/EmptyState";
 import { Layout } from "../components/Layout";
 import { PullToRefresh } from "../components/PullToRefresh";
+import { SwipeNav } from "../components/SwipeNav";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useAsync, useLive } from "../lib/hooks";
@@ -159,12 +160,7 @@ function RankingBody({ session, tab }: { session: MeSession; tab: Tab }) {
 
   const data = ranking.data ?? null;
   const meRef = useRef<HTMLTableRowElement | null>(null);
-  const scrolled = useRef(false);
-  useEffect(() => {
-    if (!data || scrolled.current) return;
-    scrolled.current = true;
-    meRef.current?.scrollIntoView?.({ block: "center" });
-  }, [data]);
+  // plus de défilement automatique vers ma ligne : le haut de l'écran (onglets, lanterne rouge) reste visible
 
   const go = (t: Tab, n?: number) => navigate(`/ranking?tab=${t}${n !== undefined ? `&matchday=${n}` : ""}`);
   const remaining = info.data ? Math.max(0, info.data.endMatchday - info.data.nextMatchday + 1) : null;
@@ -181,6 +177,11 @@ function RankingBody({ session, tab }: { session: MeSession; tab: Tab }) {
 
   return (
     <PullToRefresh onRefresh={ranking.reload}>
+      {/* onglet Journée : glisser pour changer de journée */}
+      <SwipeNav
+        onPrev={tab === "matchday" && md !== null && md > session.startMatchday ? () => go("matchday", md - 1) : undefined}
+        onNext={tab === "matchday" && md !== null && md < session.endMatchday ? () => go("matchday", md + 1) : undefined}
+      >
       <div class="ranking">
         <div class="rank-tabs" role="tablist">
           {tabBtn("general", "Général", () => go("general"))}
@@ -237,6 +238,7 @@ function RankingBody({ session, tab }: { session: MeSession; tab: Tab }) {
           </>
         )}
       </div>
+      </SwipeNav>
     </PullToRefresh>
   );
 }

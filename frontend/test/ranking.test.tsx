@@ -138,17 +138,28 @@ it("onglet Journée : ni évolution ni écart", async () => {
   expect(Array.from(table.querySelectorAll("th")).map((e) => e.textContent)).toEqual(["#", "Joueur", "Pts", "Exacts", "1N2"]);
 });
 
-it("centre ma ligne à l'ouverture", async () => {
+it("à l'ouverture, le haut de l'écran reste visible (pas de défilement vers ma ligne)", async () => {
   const spy = vi.fn();
   Element.prototype.scrollIntoView = spy;
   try {
     open();
     await screen.findByText("Zizou");
-    await waitFor(() => expect(spy).toHaveBeenCalledWith({ block: "center" }));
-    expect(spy.mock.contexts[0]).toBe(screen.getByText("Zizou", { selector: ".rank-name" }).closest("tr"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(spy).not.toHaveBeenCalled();
   } finally {
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   }
+});
+
+it("onglet Journée : glisser change de journée ; onglet Général : non", async () => {
+  handlers["/sessions/1/ranking?matchday=14"] = () => json(200, RANKING);
+  open("#/ranking?tab=matchday&matchday=14");
+  await screen.findByRole("table", { name: "Classement" });
+  const nav = document.querySelector(".swipe-nav")!;
+  fireEvent.touchStart(nav, { touches: [{ clientX: 300, clientY: 300 }] });
+  fireEvent.touchMove(nav, { touches: [{ clientX: 200, clientY: 302 }] });
+  fireEvent.touchEnd(nav, { changedTouches: [{ clientX: 120, clientY: 305 }] });
+  expect(location.hash).toBe("#/ranking?tab=matchday&matchday=15");
 });
 
 it("toucher un pseudo ouvre ses stats", async () => {

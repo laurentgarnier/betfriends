@@ -83,6 +83,9 @@ const calls = (key: string) =>
   fetchMock.mock.calls.filter(([url, init]) => `${(init as RequestInit).method} ${(url as string).replace("https://api.test", "")}` === key);
 
 beforeEach(() => {
+  // horloge figée avant les matchs d'exemple (le téléphone verrouille un match dès son heure passée)
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-27T12:00:00Z"));
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem("bf.session", "1"); // sinon la plus récente (S2) serait choisie
@@ -101,6 +104,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -314,22 +318,50 @@ it("X2 sans prono : message de l'erreur no_prediction", async () => {
   await screen.findByText("Saisis d'abord ton prono");
 });
 
-it("match verrouillé : score réel, points et pronos des autres", async () => {
+it("match verrouillé : score réel, mon prono au centre avec ses points, bouton vers les pronos des autres", async () => {
   open();
   await screen.findByText("63'");
-  expect(screen.getByText("🔒", { exact: false })).toBeTruthy();
   expect(screen.queryByLabelText("Score PSG")).toBeNull();
-  expect(screen.getByText("Ton prono 1-0")).toBeTruthy();
+  const mine = screen.getByLabelText("Ton prono");
+  expect(mine.textContent).toContain("TON PRONO");
+  expect(mine.textContent).toContain("1 – 0");
+  expect(mine.textContent).toContain("+17 pts provisoires");
   expect(screen.getByText("2 – 0").className).toContain("real-score");
   expect(screen.getByText("2 – 0").closest(".match-row")!.className).toContain("live");
-  expect(screen.getByText("+17 pts provisoires")).toBeTruthy();
   // pas d'emplacement X2 sur un match verrouillé
   expect(screen.getAllByRole("button", { name: "Poser le X2" }).length).toBe(1);
-  fireEvent.click(screen.getByRole("button", { name: "voir les pronos des autres" }));
+  fireEvent.click(screen.getByRole("button", { name: "👥 Voir les pronos des autres (2) ›" }));
   const sheet = await screen.findByRole("dialog");
   expect(within(sheet).getByText("Bob")).toBeTruthy();
   expect(within(sheet).getByText("3-1")).toBeTruthy();
-  expect(within(sheet).getByText("—")).toBeTruthy();
+  expect(within(sheet).getByText("toi")).toBeTruthy(); // ma ligne aussi
+});
+
+it("pronos des autres : points selon le score actuel, X2, triés, joueurs sans prono en bas", async () => {
+  const locked = {
+    ...M11,
+    myPoints: { total: 17, provisional: true },
+    myX2: true,
+    others: [
+      { pseudo: "Bob", home: 3, away: 1, points: { total: 12, provisional: true }, x2: false },
+      { pseudo: "Léa", home: 2, away: 0, points: { total: 68, provisional: true }, x2: true },
+      { pseudo: "Julie", home: null, away: null, points: null, x2: false },
+    ],
+  };
+  handlers["GET /sessions/1/matchdays/14"] = () => json(200, view([locked]));
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: /Voir les pronos des autres \(3\)/ }));
+  const sheet = await screen.findByRole("dialog");
+  const rows = Array.from(sheet.querySelectorAll("tbody tr")).map((tr) =>
+    Array.from(tr.querySelectorAll("td")).map((td) => td.textContent),
+  );
+  expect(rows).toEqual([
+    ["Léa", "2-0", "+68X2"],
+    ["Zizoutoi", "1-0", "+17X2"],
+    ["Bob", "3-1", "+12"],
+    ["Julie", "—", "pas de prono"],
+  ]);
+  expect(within(sheet).getByText(/Points provisoires selon le score actuel/)).toBeTruthy();
 });
 
 it("carte de match : blasons et cases en haut, noms et cotes dessous, X2 et heure à gauche", async () => {
@@ -499,6 +531,61 @@ it("journée à venir ou en cours : ordre chronologique, pas de bloc « Ton club
   expect(screen.queryByRole("region", { name: "Ton club" })).toBeNull();
   const names = Array.from(document.querySelectorAll(".match-row .mr-name.home")).map((e) => e.textContent);
   expect(names).toEqual(["Lille", "⭐Lens"]);
+});
+
+it("heure du coup d'envoi passée : la ligne se verrouille sur le téléphone sans attendre le serveur", async () => {
+  vi.setSystemTime(new Date("2026-11-27T19:46:00Z")); // Lens - Lyon a commencé à 19:45, la vue dit encore « ouvert »
+  open();
+  await screen.findByText("Lens");
+  expect(screen.queryByLabelText("Score Lens")).toBeNull();
+  expect(screen.getAllByLabelText("Ton prono").length).toBeGreaterThan(0);
+});
+
+it("retour dans l'appli après plus de 30 s : la journée est rechargée aussitôt", async () => {
+  open();
+  await screen.findByText("Lens");
+  const count = () => calls("GET /sessions/1/matchdays/14").length;
+  const before = count();
+  vi.setSystemTime(new Date("2026-11-27T12:05:00Z"));
+  fireEvent(document, new Event("visibilitychange"));
+  await waitFor(() => expect(count()).toBe(before + 1));
+  // moins de 30 s plus tard : pas de nouvel appel
+  vi.setSystemTime(new Date("2026-11-27T12:05:10Z"));
+  fireEvent(window, new Event("focus"));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(count()).toBe(before + 1);
+});
+
+it("pendant le direct : heure de la dernière mise à jour affichée", async () => {
+  open();
+  await screen.findByText("63'");
+  expect(await screen.findByText(/Mis à jour à \d\d:\d\d/)).toBeTruthy();
+});
+
+const swipe = (el: Element, from: [number, number], to: [number, number]) => {
+  fireEvent.touchStart(el, { touches: [{ clientX: from[0], clientY: from[1] }] });
+  fireEvent.touchMove(el, { touches: [{ clientX: (from[0] + to[0]) / 2, clientY: (from[1] + to[1]) / 2 }] });
+  fireEvent.touchMove(el, { touches: [{ clientX: to[0], clientY: to[1] }] });
+  fireEvent.touchEnd(el, { changedTouches: [{ clientX: to[0], clientY: to[1] }] });
+};
+
+it("glisser vers la gauche : journée suivante ; vers la droite : précédente", async () => {
+  open();
+  const row = (await screen.findByText("Lens")).closest(".match-row")!;
+  swipe(row, [300, 400], [150, 410]);
+  expect(location.hash).toBe("#/pronos?matchday=15");
+  swipe(document.querySelector(".swipe-nav")!, [100, 400], [260, 395]);
+  expect(location.hash).toBe("#/pronos?matchday=13");
+});
+
+it("glissement vertical, trop court, ou commencé sur une case de score : pas de changement de journée", async () => {
+  open();
+  await screen.findByText("Lens");
+  const nav = document.querySelector(".swipe-nav")!;
+  swipe(nav, [200, 400], [170, 200]); // défilement vertical
+  swipe(nav, [200, 400], [170, 402]); // trop court
+  swipe(screen.getByLabelText("Score Lens"), [300, 400], [100, 400]); // sur une case
+  expect(location.hash).toBe("#/pronos");
 });
 
 it("compteurs de pronos et de X2", async () => {

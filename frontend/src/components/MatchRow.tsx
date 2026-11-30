@@ -50,6 +50,95 @@ function TeamMeta({ form, rank, side }: { form?: Form[]; rank?: number; side: "h
   );
 }
 
+const pointsText = (n: number) => (n > 0 ? `+${n.toLocaleString("fr-FR")} pts` : "0 pt");
+
+type OtherRow = {
+  name: string;
+  me: boolean;
+  score: Score | null;
+  points: { total: number; provisional: boolean } | null;
+  x2: boolean;
+};
+
+/**
+ * Pronos de tous les joueurs de la session sur un match commencé, avec les points que chacun rapporte
+ * selon le score actuel (provisoires pendant le match) et le X2 posé ; triés du plus au moins de points.
+ */
+function OthersSheet({
+  match,
+  mine,
+  myName,
+  onClose,
+}: {
+  match: MatchdayMatch;
+  mine: Score | null;
+  myName: string | null;
+  onClose: () => void;
+}) {
+  const rows: OtherRow[] = [
+    { name: myName ?? "Moi", me: true, score: mine, points: match.myPoints ?? null, x2: match.myX2 },
+    ...(match.others ?? []).map((o) => ({
+      name: o.pseudo ?? "—",
+      me: false,
+      score: o.home === null || o.away === null ? null : { home: o.home, away: o.away },
+      points: o.points ?? null,
+      x2: !!o.x2,
+    })),
+  ];
+  const key = (r: OtherRow) => (r.score === null ? -2 : (r.points?.total ?? -1));
+  rows.sort((a, b) => key(b) - key(a) || a.name.localeCompare(b.name, "fr"));
+  const live = match.status === "LIVE";
+  const provisional = rows.some((r) => r.points?.provisional);
+  const realScore = match.homeScore === null || match.awayScore === null ? "–" : `${match.homeScore} – ${match.awayScore}`;
+  return (
+    <div class="others">
+      <div class="others-head">
+        <h2 class="ellipsis">
+          {match.home.shortName ?? match.home.name} – {match.away.shortName ?? match.away.name}
+        </h2>
+        <span class={`others-score${live ? " live" : ""}`}>
+          {realScore}
+          {live && <span class="live-pill">{match.liveMinute ?? "direct"}</span>}
+        </span>
+      </div>
+      <p class="muted others-note">
+        {provisional ? "Points provisoires selon le score actuel" : "Points du match"} · du plus au moins de points
+      </p>
+      <table class="others-table">
+        <thead>
+          <tr>
+            <th scope="col" class="c-name">
+              Joueur
+            </th>
+            <th scope="col" class="c-pr">
+              Prono
+            </th>
+            <th scope="col">Points</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i} class={r.me ? "me" : undefined}>
+              <td class="c-name">
+                <span class="ellipsis">{r.name}</span>
+                {r.me && <span class="you-tag">toi</span>}
+              </td>
+              <td class="c-pr">{r.score ? `${r.score.home}-${r.score.away}` : "—"}</td>
+              <td class={`c-pts${r.points && r.points.total > 0 ? " ok" : ""}`}>
+                {r.score === null ? <span class="muted">pas de prono</span> : r.points ? pointsText(r.points.total).replace(" pts", "").replace(" pt", "") : "–"}
+                {r.x2 && <span class="x2-mini">X2</span>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button type="button" class="btn secondary" onClick={onClose}>
+        Fermer
+      </button>
+    </div>
+  );
+}
+
 export function MatchRow({
   match,
   sessionId,
@@ -58,6 +147,7 @@ export function MatchRow({
   alsoFor = [],
   forms,
   ranks,
+  myName = null,
   onChanged,
 }: {
   match: MatchdayMatch;
@@ -69,6 +159,8 @@ export function MatchRow({
   forms?: ReadonlyMap<number, Form[]>;
   /** Classement par id de club ; absent = pas de rang affiché. */
   ranks?: ReadonlyMap<number, number>;
+  /** Mon pseudo, pour ma ligne dans le volet des pronos des autres. */
+  myName?: string | null;
   onChanged: () => void;
 }) {
   const online = useOnline();
@@ -353,29 +445,21 @@ export function MatchRow({
         {match.home.shortName ?? match.home.name}
       </span>
       {match.locked ? (
-        <div class="mr-result">
-          <span>
-            <span class="lock" aria-label="verrouillé">
-              🔒
-            </span>{" "}
-            {saved ? (
-              <>
-                <span>{`Ton prono ${saved.home}-${saved.away}`}</span>
-                {match.myPoints && (
-                  <>
-                    {" · "}
-                    <b class="mr-points">{`+${match.myPoints.total} pts${match.myPoints.provisional ? " provisoires" : ""}`}</b>
-                  </>
-                )}
-              </>
-            ) : (
-              <span class="muted">pas de prono</span>
-            )}
-          </span>
-          {match.others && (
-            <button type="button" class="link-btn" onClick={() => setOthersOpen(true)}>
-              voir les pronos des autres
-            </button>
+        // match verrouillé : mon prono au centre, sous le score réel, avec ses points
+        <div class="mr-mine" aria-label="Ton prono">
+          {saved ? (
+            <>
+              <span class="mr-mine-l">TON PRONO</span>
+              <span class="mr-mine-s">{`${saved.home} – ${saved.away}`}</span>
+              {match.myPoints && (
+                <span class={`mr-mine-p${match.myPoints.total === 0 ? " zero" : ""}`}>
+                  {pointsText(match.myPoints.total)}
+                  {match.myPoints.provisional ? " provisoires" : ""}
+                </span>
+              )}
+            </>
+          ) : (
+            <span class="mr-mine-none">pas de prono</span>
           )}
         </div>
       ) : (
@@ -401,22 +485,13 @@ export function MatchRow({
         </div>
       )}
       {match.others && (
+        <button type="button" class="mr-others" onClick={() => setOthersOpen(true)}>
+          {`👥 Voir les pronos des autres (${match.others.length}) ›`}
+        </button>
+      )}
+      {match.others && (
         <Sheet open={othersOpen} onClose={() => setOthersOpen(false)}>
-          <h2>
-            {match.home.name} - {match.away.name}
-          </h2>
-          {match.others.length === 0 ? (
-            <p class="muted">Aucun autre prono</p>
-          ) : (
-            <ul class="others-list">
-              {match.others.map((o, i) => (
-                <li key={i}>
-                  <span class="others-name">{o.pseudo ?? "—"}</span>
-                  <b>{`${o.home}-${o.away}`}</b>
-                </li>
-              ))}
-            </ul>
-          )}
+          <OthersSheet match={match} mine={saved} myName={myName} onClose={() => setOthersOpen(false)} />
         </Sheet>
       )}
     </li>

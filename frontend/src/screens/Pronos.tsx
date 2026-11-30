@@ -3,6 +3,7 @@ import { EmptyState } from "../components/EmptyState";
 import { Layout } from "../components/Layout";
 import { MatchRow } from "../components/MatchRow";
 import { PullToRefresh } from "../components/PullToRefresh";
+import { SwipeNav } from "../components/SwipeNav";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { dayKey, formatDayHeader } from "../lib/format";
@@ -90,6 +91,56 @@ function PronosBody({ session, onX2 }: { session: MeSession; onX2: (c: X2Count |
     const id = setTimeout(() => setNow(Date.now()), delay);
     return () => clearTimeout(id);
   }, [watched, visible, view.data, now]);
+  // Heure du dernier chargement de la journée (affichée pendant le direct, sert aussi à juger la fraîcheur).
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (view.data) setLoadedAt(Date.now());
+  }, [view.data]);
+  const loadedAtRef = useRef<number | null>(null);
+  loadedAtRef.current = loadedAt;
+
+  // Au coup d'envoi exact d'un match encore ouvert : la ligne se verrouille aussitôt sur le téléphone
+  // (voir `effective`) et la journée est rechargée (score, pronos des autres).
+  useEffect(() => {
+    if (!visible || !view.data) return;
+    const next = view.data.matches
+      .filter((m) => !m.locked && Date.parse(m.kickoffUtc) > Date.now())
+      .map((m) => Date.parse(m.kickoffUtc));
+    if (next.length === 0) return;
+    const delay = Math.min(...next) - Date.now() + 1000;
+    if (delay > 24 * 3600_000) return;
+    const id = setTimeout(() => {
+      setNow(Date.now());
+      view.reload();
+    }, Math.max(0, delay));
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, view.data]);
+
+  // Retour dans l'appli (arrière-plan, veille, autre onglet) : rechargement immédiat si les données ont
+  // plus de 30 s, sans attendre le prochain cycle du direct.
+  const onBack = useRef<() => void>(() => {});
+  onBack.current = () => {
+    if (document.visibilityState === "hidden") return;
+    setNow(Date.now());
+    const at = loadedAtRef.current;
+    if (at === null || Date.now() - at > 30_000) {
+      view.reload();
+      if (info.error || (info.data && md !== null && md >= info.data.nextMatchday)) info.reload();
+    }
+  };
+  useEffect(() => {
+    const h = () => onBack.current();
+    document.addEventListener("visibilitychange", h);
+    window.addEventListener("pageshow", h);
+    window.addEventListener("focus", h);
+    return () => {
+      document.removeEventListener("visibilitychange", h);
+      window.removeEventListener("pageshow", h);
+      window.removeEventListener("focus", h);
+    };
+  }, []);
+
   const stuck = md === null || !!info.error;
   const onOnline = useRef<() => void>(() => {});
   onOnline.current = () => {
@@ -116,7 +167,10 @@ function PronosBody({ session, onX2 }: { session: MeSession; onX2: (c: X2Count |
   }
 
   const data = view.data && view.data.matchday === md ? view.data : null;
-  const matches = data ? [...data.matches].sort((a, b) => a.kickoffUtc.localeCompare(b.kickoffUtc)) : [];
+  // un match dont l'heure est passée est verrouillé sur le téléphone sans attendre le serveur
+  const effective = (m: MatchdayMatch): MatchdayMatch =>
+    !m.locked && Date.parse(m.kickoffUtc) <= now ? { ...m, locked: true } : m;
+  const matches = data ? [...data.matches].map(effective).sort((a, b) => a.kickoffUtc.localeCompare(b.kickoffUtc)) : [];
   const x2Total = info.data?.x2PerPlayer;
   const x2Left = data?.x2Left ?? info.data?.x2Left;
   const x2Available = !!data && data.x2Left > 0 && !data.matches.some((m) => m.myX2);
@@ -152,6 +206,7 @@ function PronosBody({ session, onX2 }: { session: MeSession; onX2: (c: X2Count |
       alsoFor={alsoFor}
       forms={forms}
       ranks={ranks}
+      myName={me?.pseudo ?? null}
       onChanged={view.reload}
     />
   );
@@ -167,6 +222,10 @@ function PronosBody({ session, onX2 }: { session: MeSession; onX2: (c: X2Count |
 
   return (
     <PullToRefresh onRefresh={view.reload}>
+    <SwipeNav
+      onPrev={md > session.startMatchday ? () => go(md - 1) : undefined}
+      onNext={md < session.endMatchday ? () => go(md + 1) : undefined}
+    >
     <div class="pronos">
       <div class="md-bar">
         <button
@@ -189,6 +248,12 @@ function PronosBody({ session, onX2 }: { session: MeSession; onX2: (c: X2Count |
           ›
         </button>
       </div>
+      {watched && loadedAt !== null && (
+        <p class="md-updated" role="status">
+          {`Mis à jour à ${new Date(loadedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`}
+          {" · scores du direct toutes les 5 min"}
+        </p>
+      )}
       {!data ? (
         view.error ? (
           <Retry text={view.error.message} onRetry={view.reload} />
@@ -214,6 +279,7 @@ function PronosBody({ session, onX2 }: { session: MeSession; onX2: (c: X2Count |
         </>
       )}
     </div>
+    </SwipeNav>
     </PullToRefresh>
   );
 }

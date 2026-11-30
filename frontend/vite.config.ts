@@ -41,7 +41,9 @@ export default defineConfig(({ mode }) => {
                   ) as unknown as ({ url, request }: { url: URL; request: Request }) => boolean,
                   handler: "NetworkFirst",
                   method: "GET",
-                  options: { cacheName: "api", networkTimeoutSeconds: 4 },
+                  // pas de délai : le cache ne sert que si le réseau échoue (hors ligne), jamais par lenteur,
+                  // pour ne pas afficher un match encore ouvert ou un vieux score sans le dire
+                  options: { cacheName: "api" },
                 },
               ]
             : [],

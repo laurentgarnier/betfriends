@@ -70,7 +70,16 @@ export type MatchdayMatch = {
   myPrediction: Score | null;
   myX2: boolean;
   locked: boolean;
-  others?: { pseudo: string | null; home: number; away: number }[]; // présent une fois le match commencé
+  /** Présent une fois le match commencé : les autres joueurs de la session (avec ou sans prono). */
+  others?: {
+    pseudo: string | null;
+    home: number | null;
+    away: number | null;
+    /** Points selon le score actuel (provisoires pendant le match) ; absent sur une API antérieure. */
+    points?: { total: number; provisional: boolean } | null;
+    /** X2 posé sur ce match (révélé une fois le match commencé). */
+    x2?: boolean;
+  }[];
   myPoints?: { total: number; provisional: boolean };
 };
 export type MatchdayView = {

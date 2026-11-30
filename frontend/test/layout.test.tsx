@@ -207,3 +207,12 @@ it("Continuer sur une invitation (connecté) sélectionne la session rejointe", 
   expect(localStorage.getItem("bf.session")).toBe("2");
   await label("Bureau");
 });
+
+it("changer d'écran ramène en haut de la page", async () => {
+  open([S1], "#/pronos");
+  await screen.findByText("Les potes", { selector: ".session-label" });
+  const el = document.scrollingElement ?? document.documentElement;
+  el.scrollTop = 500;
+  location.hash = "#/ranking";
+  await waitFor(() => expect(el.scrollTop).toBe(0));
+});
